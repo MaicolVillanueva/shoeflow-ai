@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Pedidos')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('pedidos')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Pedidos de Clientes')}"></header>
+
+        <main class="sf-content">
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+            <!-- Formulario de Nuevo Pedido -->
+            <div class="card mb-4">
+                <div class="card-header fw-semibold">Registrar Nuevo Pedido</div>
+                <div class="card-body">
+                    <form th:action="@{/pedidos/crear}" method="post">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-5">
+                                <label class="form-label small text-secondary">Cliente</label>
+                                <select name="idCliente" class="form-select form-select-sm" required>
+                                    <option value="">-- Selecciona un cliente --</option>
+                                    <option th:each="c : ${clientes}" th:value="${c.idCliente}"
+                                            th:text="${c.nombreRazonSocial + ' (' + c.numeroDocumento + ')'}"></option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-secondary">Fecha entrega estimada</label>
+                                <input type="date" name="fechaEntregaEstimada" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Observación (opcional)</label>
+                                <input type="text" name="observacion" class="form-control form-control-sm"
+                                       placeholder="Ej. Entregar en caja individual">
+                            </div>
+                        </div>
+
+                        <div class="table-responsive mb-2">
+                            <table class="table table-sm align-middle" id="tablaDetalles">
+                                <thead>
+                                <tr>
+                                    <th style="width: 48%">Variante (Modelo / Talla / Color / Stock)</th>
+                                    <th style="width: 15%">Pares</th>
+                                    <th style="width: 17%">Precio Unit. (S/)</th>
+                                    <th style="width: 15%" class="text-end">Subtotal</th>
+                                    <th style="width: 5%"></th>
+                                </tr>
+                                </thead>
+                                <tbody id="tbodyDetalles">
+                                <tr class="fila-detalle">
+                                    <td>
+                                        <select name="varianteIds" class="form-select form-select-sm sel-variante" required onchange="actualizarPrecio(this)">
+                                            <option value="" data-precio="0">-- Selecciona zapatilla --</option>
+                                            <option th:each="inv : ${inventarios}"
+                                                    th:value="${inv.variante.idVariante}"
+                                                    th:attr="data-precio=${inv.variante.precioEfectivo}"
+                                                    th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}">
+                                            </option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="number" name="cantidades" min="1" value="1"
+                                               class="form-control form-control-sm inp-cant" required oninput="recalcularTotal()">
+                                    </td>
+                                    <td>
+                                        <input type="number" name="precios" step="0.01" min="0" value="0.00"
+                                               class="form-control form-control-sm inp-precio" required oninput="recalcularTotal()">
+                                    </td>
+                                    <td class="text-end fw-semibold cel-subtotal">S/ 0.00</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="quitarFila(this)">×</button>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline-info btn-sm" onclick="agregarFila()">+ Agregar otra talla/color</button>
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="fs-6 fw-bold">Total: <span id="totalPedido" class="text-info">S/ 0.00</span></span>
+                                <button type="submit" class="btn btn-primary btn-sm">Guardar Pedido</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Lista de Pedidos -->
+            <div class="card">
+                <div class="card-header fw-semibold">Seguimiento de Pedidos</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Cliente</th>
+                            <th>Detalle de Pares</th>
+                            <th>Entrega Est.</th>
+                            <th class="text-end">Total (S/)</th>
+                            <th>Estado</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(pedidos)}">
+                            <td colspan="6" class="text-center text-secondary py-3">Aún no hay pedidos registrados.</td>
+                        </tr>
+                        <tr th:each="p : ${pedidos}">
+                            <td>
+                                <div class="fw-bold" th:text="${p.codigo}"></div>
+                                <div class="small text-secondary" th:text="${#temporals.format(p.fechaPedido, 'dd/MM/yyyy HH:mm')}"></div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold" th:text="${p.cliente.nombreRazonSocial}"></div>
+                                <div class="small text-secondary" th:text="${p.observacion}"></div>
+                            </td>
+                            <td class="small">
+                                <div class="fw-semibold mb-1" th:text="${p.totalPares + ' pares en total:'}"></div>
+                                <div th:each="d : ${p.detalles}"
+                                     th:text="${'• ' + d.cantidad + 'x ' + d.variante.modelo.nombre + ' T' + d.variante.talla.nombre + ' ' + d.variante.color.nombre + ' (S/ ' + #numbers.formatDecimal(d.precioUnitario, 1, 2) + ')'}">
+                                </div>
+                            </td>
+                            <td class="small" th:text="${p.fechaEntregaEstimada != null ? #temporals.format(p.fechaEntregaEstimada, 'dd/MM/yyyy') : 'Sin fecha'}"></td>
+                            <td class="text-end fw-bold" th:text="${#numbers.formatDecimal(p.total, 1, 2)}"></td>
+                            <td>
+                                <form th:action="@{/pedidos/{id}/estado(id=${p.idPedido})}" method="post" class="d-flex gap-1">
+                                    <select name="estado" class="form-select form-select-sm" style="min-width: 145px;">
+                                        <option value="PENDIENTE" th:selected="${p.estado == 'PENDIENTE'}">PENDIENTE</option>
+                                        <option value="CONFIRMADO" th:selected="${p.estado == 'CONFIRMADO'}">CONFIRMADO</option>
+                                        <option value="EN_PRODUCCION" th:selected="${p.estado == 'EN_PRODUCCION'}">EN_PRODUCCION</option>
+                                        <option value="LISTO" th:selected="${p.estado == 'LISTO'}">LISTO</option>
+                                        <option value="ENTREGADO" th:selected="${p.estado == 'ENTREGADO'}">ENTREGADO</option>
+                                        <option value="CANCELADO" th:selected="${p.estado == 'CANCELADO'}">CANCELADO</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-outline-light btn-sm">OK</button>
+                                </form>
+                                <a th:if="${p.estado != 'ENTREGADO' and p.estado != 'CANCELADO'}"
+                                   th:href="@{/ventas(pedidoId=${p.idPedido})}"
+                                   class="btn btn-success btn-sm mt-1 w-100">Convertir a Venta</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    function actualizarPrecio(selectEl) {
+        const fila = selectEl.closest('tr');
+        const opcion = selectEl.options[selectEl.selectedIndex];
+        const precio = parseFloat(opcion.getAttribute('data-precio') || '0');
+        fila.querySelector('.inp-precio').value = precio.toFixed(2);
+        recalcularTotal();
+    }
+
+    function recalcularTotal() {
+        let total = 0;
+        document.querySelectorAll('#tbodyDetalles tr').forEach(fila => {
+            const cant = parseFloat(fila.querySelector('.inp-cant').value || '0');
+            const precio = parseFloat(fila.querySelector('.inp-precio').value || '0');
+            const sub = cant * precio;
+            fila.querySelector('.cel-subtotal').textContent = 'S/ ' + sub.toFixed(2);
+            total += sub;
+        });
+        document.getElementById('totalPedido').textContent = 'S/ ' + total.toFixed(2);
+    }
+
+    function agregarFila() {
+        const tbody = document.getElementById('tbodyDetalles');
+        const nueva = tbody.querySelector('tr').cloneNode(true);
+        nueva.querySelector('.sel-variante').selectedIndex = 0;
+        nueva.querySelector('.inp-cant').value = 1;
+        nueva.querySelector('.inp-precio').value = '0.00';
+        nueva.querySelector('.cel-subtotal').textContent = 'S/ 0.00';
+        tbody.appendChild(nueva);
+    }
+
+    function quitarFila(btn) {
+        const tbody = document.getElementById('tbodyDetalles');
+        if (tbody.querySelectorAll('tr').length > 1) {
+            btn.closest('tr').remove();
+            recalcularTotal();
+        }
+    }
+</script>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

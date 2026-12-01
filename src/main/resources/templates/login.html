@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Iniciar sesión')}"></head>
+<body class="sf-login-bg d-flex align-items-center justify-content-center vh-100 p-3">
+<div class="sf-login-card p-4 p-md-5 w-100" style="max-width: 410px;">
+    <div class="text-center mb-4">
+        <div class="sf-brand-icon mx-auto mb-3" style="width: 52px; height: 52px; font-size: 1.5rem;">
+            <i class="bi bi-lightning-charge-fill text-white"></i>
+        </div>
+        <h4 class="fw-bold mb-1">ShoeFlow AI</h4>
+        <p class="text-secondary small mb-0">Ingresa a tu taller de calzado</p>
+    </div>
+
+    <div th:if="${param.error}" class="alert alert-danger py-2 small">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> Usuario o contraseña incorrectos.
+    </div>
+    <div th:if="${param.logout}" class="alert alert-success py-2 small">
+        <i class="bi bi-check-circle-fill me-1"></i> Sesión cerrada correctamente.
+    </div>
+
+    <form th:action="@{/login}" method="post">
+        <div class="mb-3">
+            <label class="form-label small text-secondary">Usuario o correo</label>
+            <div class="input-group">
+                <span class="input-group-text bg-transparent border-secondary border-opacity-25"><i class="bi bi-person"></i></span>
+                <input type="text" name="username" class="form-control" placeholder="admin" required autofocus>
+            </div>
+        </div>
+        <div class="mb-4">
+            <label class="form-label small text-secondary">Contraseña</label>
+            <div class="input-group">
+                <span class="input-group-text bg-transparent border-secondary border-opacity-25"><i class="bi bi-lock"></i></span>
+                <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 py-2">
+            Ingresar al panel <i class="bi bi-arrow-right ms-1"></i>
+        </button>
+    </form>
+</div>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Panel Principal')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('dashboard')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Panel Principal del Taller')}"></header>
+
+        <main class="sf-content">
+            <!-- KPIs animados -->
+            <div class="row g-3 mb-4 sf-stagger">
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="small text-secondary mb-1">Total vendido</div>
+                                <div class="fs-4 fw-bold text-success" th:text="${'S/ ' + #numbers.formatDecimal(totalVendido, 1, 2)}">S/ 0.00</div>
+                            </div>
+                            <div class="sf-kpi-icon bg-success bg-opacity-10 text-success">
+                                <i class="bi bi-graph-up-arrow"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="small text-secondary mb-1">Por cobrar (<span th:text="${ventasConSaldo}">0</span> ventas)</div>
+                                <div class="fs-4 fw-bold text-danger" th:text="${'S/ ' + #numbers.formatDecimal(totalPorCobrar, 1, 2)}">S/ 0.00</div>
+                            </div>
+                            <div class="sf-kpi-icon bg-danger bg-opacity-10 text-danger">
+                                <i class="bi bi-wallet2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="small text-secondary mb-1">Pares en stock</div>
+                                <div class="fs-4 fw-bold text-info" th:text="${paresEnStock + ' pares'}">0 pares</div>
+                                <div class="small text-warning mt-1" th:if="${alertasStockBajo > 0}">
+                                    <i class="bi bi-exclamation-circle me-1"></i><span th:text="${alertasStockBajo + ' en stock bajo'}"></span>
+                                </div>
+                            </div>
+                            <div class="sf-kpi-icon bg-info bg-opacity-10 text-info">
+                                <i class="bi bi-box-seam"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="small text-secondary mb-1">Pedidos por atender</div>
+                                <div class="fs-4 fw-bold text-warning" th:text="${pedidosPendientes}">0</div>
+                            </div>
+                            <div class="sf-kpi-icon bg-warning bg-opacity-10 text-warning">
+                                <i class="bi bi-clipboard2-pulse"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Accesos rápidos -->
+            <h6 class="text-secondary text-uppercase small fw-bold mb-3">Accesos rápidos</h6>
+            <div class="row g-3 sf-stagger">
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <i class="bi bi-box-seam-fill text-primary fs-5"></i>
+                                <h5 class="mb-0 fw-bold">Catálogo y Stock</h5>
+                            </div>
+                            <p class="small text-secondary flex-fill">Modelos, tallas, colores, códigos SKU e ingresos de pares terminados.</p>
+                            <a th:href="@{/catalogo}" class="btn btn-primary btn-sm align-self-start">Abrir módulo <i class="bi bi-arrow-right ms-1"></i></a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <i class="bi bi-people-fill text-info fs-5"></i>
+                                <h5 class="mb-0 fw-bold">Clientes y Pedidos</h5>
+                            </div>
+                            <p class="small text-secondary flex-fill">Directorio de clientes, límites de crédito y seguimiento de pedidos.</p>
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/clientes}" class="btn btn-outline-light btn-sm">Clientes</a>
+                                <a th:href="@{/pedidos}" class="btn btn-primary btn-sm">Pedidos</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <i class="bi bi-cash-coin text-success fs-5"></i>
+                                <h5 class="mb-0 fw-bold">Ventas y Cobranzas</h5>
+                            </div>
+                            <p class="small text-secondary flex-fill">Ventas al contado o crédito, descuento de stock y abonos parciales.</p>
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/ventas}" class="btn btn-success btn-sm">Nueva Venta</a>
+                                <a th:href="@{/cobranzas}" class="btn btn-outline-danger btn-sm">Cobranzas</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

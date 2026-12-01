@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Cobranzas')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('cobranzas')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Cuentas por Cobrar y Estado de Cuenta')}"></header>
+
+        <main class="sf-content">
+            <div class="d-flex justify-content-end flex-wrap gap-2 mb-3">
+                <form th:action="@{/cobranzas}" method="get" class="d-flex gap-2">
+                    <select name="clienteId" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Solo ventas con saldo pendiente</option>
+                        <option th:each="c : ${clientes}" th:value="${c.idCliente}"
+                                th:selected="${clienteFiltro == c.idCliente}"
+                                th:text="${'Estado de cuenta: ' + c.nombreRazonSocial}"></option>
+                    </select>
+                    <a th:if="${clienteFiltro != null}" th:href="@{/cobranzas}" class="btn btn-outline-secondary btn-sm">Ver todos</a>
+                </form>
+            </div>
+
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+            <!-- Resumen de Deuda -->
+            <div class="row g-3 mb-4 sf-stagger">
+                <div class="col-md-6">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Total por cobrar (en esta vista)</div>
+                            <div class="fs-4 fw-bold text-warning" th:text="${'S/ ' + #numbers.formatDecimal(totalPorCobrar, 1, 2)}"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Deuda vencida</div>
+                            <div class="fs-4 fw-bold text-danger" th:text="${'S/ ' + #numbers.formatDecimal(totalVencido, 1, 2)}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla de Cuentas y Registro de Abonos -->
+            <div class="card mb-4">
+                <div class="card-header fw-semibold">Ventas y Abonos</div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>Venta / Fecha</th>
+                            <th>Cliente</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-end">Pagado</th>
+                            <th class="text-end">Saldo</th>
+                            <th class="text-center">Vencimiento</th>
+                            <th>Registrar Abono</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(cuentas)}">
+                            <td colspan="7" class="text-center text-secondary py-3">No hay cuentas pendientes por cobrar.</td>
+                        </tr>
+                        <tr th:each="v : ${cuentas}">
+                            <td>
+                                <div class="fw-bold" th:text="${v.codigo}"></div>
+                                <div class="small text-secondary" th:text="${#temporals.format(v.fecha, 'dd/MM/yyyy')}"></div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold" th:text="${v.cliente.nombreRazonSocial}"></div>
+                                <span class="badge"
+                                      th:classappend="${v.estadoCalculado == 'PAGADO' ? 'bg-success bg-opacity-25 text-success' : (v.estadoCalculado == 'VENCIDO' ? 'bg-danger bg-opacity-25 text-danger' : 'bg-warning bg-opacity-25 text-warning')}"
+                                      th:text="${v.estadoCalculado}"></span>
+                            </td>
+                            <td class="text-end" th:text="${'S/ ' + #numbers.formatDecimal(v.total, 1, 2)}"></td>
+                            <td class="text-end text-success" th:text="${'S/ ' + #numbers.formatDecimal(v.totalPagado, 1, 2)}"></td>
+                            <td class="text-end fw-bold text-danger" th:text="${'S/ ' + #numbers.formatDecimal(v.saldoPendiente, 1, 2)}"></td>
+                            <td class="text-center small">
+                                <div th:text="${v.fechaVencimiento != null ? #temporals.format(v.fechaVencimiento, 'dd/MM/yyyy') : '-'}"></div>
+                                <div th:if="${v.diasAtraso > 0}" class="text-danger fw-bold" th:text="${v.diasAtraso + ' días atraso'}"></div>
+                            </td>
+                            <td>
+                                <form th:if="${v.saldoPendiente > 0}" th:action="@{/cobranzas/pagar}" method="post" class="d-flex flex-wrap gap-1">
+                                    <input type="hidden" name="idVenta" th:value="${v.idVenta}">
+                                    <input type="hidden" name="clienteId" th:value="${clienteFiltro}">
+                                    <input type="number" step="0.01" min="0.01" th:max="${v.saldoPendiente}" name="monto"
+                                           class="form-control form-control-sm" style="width: 95px;" placeholder="Monto S/" required>
+                                    <select name="metodoPago" class="form-select form-select-sm" style="width: 115px;">
+                                        <option value="EFECTIVO">Efectivo</option>
+                                        <option value="YAPE">Yape</option>
+                                        <option value="PLIN">Plin</option>
+                                        <option value="TRANSFERENCIA">Transf.</option>
+                                    </select>
+                                    <input type="text" name="referencia" class="form-control form-control-sm" style="width: 105px;" placeholder="Ref. opc.">
+                                    <button type="submit" class="btn btn-success btn-sm">Abonar</button>
+                                </form>
+                                <span th:if="${v.saldoPendiente == 0}" class="text-success small fw-semibold">Cancelada</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Historial de Últimos Pagos -->
+            <div class="card">
+                <div class="card-header fw-semibold">Historial de Pagos Recibidos</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Venta</th>
+                            <th>Cliente</th>
+                            <th>Método</th>
+                            <th>Referencia</th>
+                            <th class="text-end">Monto</th>
+                            <th>Usuario</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(ultimosPagos)}">
+                            <td colspan="7" class="text-center text-secondary py-3">Sin pagos registrados todavía.</td>
+                        </tr>
+                        <tr th:each="p : ${ultimosPagos}">
+                            <td class="small" th:text="${#temporals.format(p.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td class="fw-semibold" th:text="${p.venta.codigo}"></td>
+                            <td th:text="${p.venta.cliente.nombreRazonSocial}"></td>
+                            <td class="small" th:text="${p.metodoPago}"></td>
+                            <td class="small" th:text="${p.referencia != null ? p.referencia : '-'}"></td>
+                            <td class="text-end fw-bold text-success" th:text="${'S/ ' + #numbers.formatDecimal(p.monto, 1, 2)}"></td>
+                            <td class="small" th:text="${p.usuario.nombreUsuario}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

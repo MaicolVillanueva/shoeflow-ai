@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+
+<head th:fragment="head(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${titulo + ' — ShoeFlow AI'}">ShoeFlow AI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link th:href="@{/css/shoeflow.css}" rel="stylesheet">
+</head>
+
+<body>
+<div th:fragment="sidebar(activo)">
+    <div id="sfBackdrop" class="sf-backdrop"></div>
+    <aside id="sfSidebar" class="sf-sidebar">
+        <a th:href="@{/dashboard}" class="sf-brand">
+            <div class="sf-brand-icon"><i class="bi bi-lightning-charge-fill text-white"></i></div>
+            <div>
+                <div class="fw-bold fs-6 lh-1">ShoeFlow AI</div>
+                <small class="text-secondary" style="font-size: 0.72rem;">Gestión de Taller</small>
+            </div>
+        </a>
+
+        <nav class="sf-nav">
+            <div class="sf-nav-label">Principal</div>
+            <a th:href="@{/dashboard}" class="sf-nav-link" th:classappend="${activo == 'dashboard' ? 'active' : ''}">
+                <i class="bi bi-grid-1x2-fill"></i><span>Inicio</span>
+            </a>
+
+            <div class="sf-nav-label">Comercial</div>
+            <a th:href="@{/catalogo}" class="sf-nav-link" th:classappend="${activo == 'catalogo' ? 'active' : ''}">
+                <i class="bi bi-box-seam-fill"></i><span>Catálogo y Stock</span>
+            </a>
+            <a th:href="@{/clientes}" class="sf-nav-link" th:classappend="${activo == 'clientes' ? 'active' : ''}">
+                <i class="bi bi-people-fill"></i><span>Clientes</span>
+            </a>
+            <a th:href="@{/pedidos}" class="sf-nav-link" th:classappend="${activo == 'pedidos' ? 'active' : ''}">
+                <i class="bi bi-clipboard2-check-fill"></i><span>Pedidos</span>
+            </a>
+            <a th:href="@{/ventas}" class="sf-nav-link" th:classappend="${activo == 'ventas' ? 'active' : ''}">
+                <i class="bi bi-cart-check-fill"></i><span>Ventas</span>
+            </a>
+            <a th:href="@{/cobranzas}" class="sf-nav-link" th:classappend="${activo == 'cobranzas' ? 'active' : ''}">
+                <i class="bi bi-cash-coin"></i><span>Cobranzas</span>
+            </a>
+        </nav>
+
+        <div class="sf-sidebar-footer">
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100 d-flex align-items-center justify-content-center gap-2">
+                    <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+                </button>
+            </form>
+        </div>
+    </aside>
+</div>
+
+<header th:fragment="topbar(titulo)" class="sf-topbar">
+    <div class="d-flex align-items-center gap-3">
+        <button id="sfMenuToggle" type="button" class="btn btn-outline-secondary btn-sm d-lg-none">
+            <i class="bi bi-list fs-5"></i>
+        </button>
+        <h5 class="mb-0 fw-bold" th:text="${titulo}">Panel</h5>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">
+            <i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i> Taller Online
+        </span>
+    </div>
+</header>
+
+<div th:fragment="scripts">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script th:src="@{/js/shoeflow.js}"></script>
+</div>
+</body>
+</html>
