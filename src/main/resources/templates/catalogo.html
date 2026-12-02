@@ -6,282 +6,576 @@
     <div th:replace="~{fragments/layout :: sidebar('catalogo')}"></div>
 
     <div class="sf-main">
-        <header th:replace="~{fragments/layout :: topbar('Catálogo e Inventario')}"></header>
+        <header th:replace="~{fragments/layout :: topbar('Catálogo y Stock de Zapatillas')}"></header>
 
         <main class="sf-content">
             <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
             <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 
-            <div class="row g-4 mb-4">
-                <!-- 1. Nuevo Modelo (con foto) -->
-                <div class="col-lg-4">
-                    <div class="card h-100">
-                        <div class="card-header fw-semibold">1. Registrar Modelo</div>
-                        <div class="card-body">
-                            <form th:action="@{/catalogo/modelos}" method="post" enctype="multipart/form-data">
-                                <div class="mb-2">
-                                    <label class="form-label small text-secondary">Código (ej. MOD-001)</label>
-                                    <input type="text" name="codigo" class="form-control form-control-sm" required maxlength="30">
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label small text-secondary">Nombre (ej. Runner X)</label>
-                                    <input type="text" name="nombre" class="form-control form-control-sm" required maxlength="100">
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label small text-secondary">Precio base (S/)</label>
-                                    <input type="number" step="0.01" min="0" name="precioBase" class="form-control form-control-sm" required>
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label small text-secondary">Foto del modelo (JPG/PNG/WEBP)</label>
-                                    <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm">
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small text-secondary">Descripción (opcional)</label>
-                                    <input type="text" name="descripcion" class="form-control form-control-sm" maxlength="500">
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-sm w-100">Guardar Modelo</button>
-                            </form>
-                        </div>
-                    </div>
+            <!-- BARRA SUPERIOR: TÍTULO, BUSCADOR Y BOTONES DE CREACIÓN -->
+            <div class="sf-orders-header">
+                <div class="d-flex align-items-center gap-3">
+                    <h4 class="mb-0 fw-bold">Catálogo</h4>
+                    <span class="sf-total-pill">
+                        <strong class="text-light" id="cntCatVisibles" th:text="${#lists.size(inventarios)}">0</strong> variantes
+                    </span>
                 </div>
 
-                <!-- 2. Nueva Variante (con foto específica opcional) -->
-                <div class="col-lg-4">
-                    <div class="card h-100">
-                        <div class="card-header fw-semibold">2. Crear Variante (Talla + Color)</div>
-                        <div class="card-body">
-                            <form th:action="@{/catalogo/variantes}" method="post" enctype="multipart/form-data">
-                                <div class="mb-2">
-                                    <label class="form-label small text-secondary">Modelo</label>
-                                    <select name="idModelo" class="form-select form-select-sm" required>
-                                        <option value="">-- Selecciona --</option>
-                                        <option th:each="m : ${modelos}" th:value="${m.idModelo}"
-                                                th:text="${m.codigo + ' - ' + m.nombre + ' (S/ ' + m.precioBase + ')'}"></option>
+                <div class="d-flex align-items-center flex-wrap gap-2 flex-grow-1 justify-content-end">
+                    <div class="sf-orders-search">
+                        <i class="bi bi-search"></i>
+                        <input type="text" id="buscarCatalogo" placeholder="Buscar por modelo, SKU, talla o color..." oninput="filtrarCatalogo()">
+                    </div>
+
+                    <button type="button" class="btn btn-outline-info btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalNuevoColor">
+                        <i class="bi bi-palette me-1"></i> + Color
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalNuevoModelo">
+                        <i class="bi bi-stars me-1"></i> + Modelo
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalNuevaVariante">
+                        <i class="bi bi-plus-lg me-1"></i> Nueva Variante
+                    </button>
+                </div>
+            </div>
+
+            <!-- PESTAÑAS: INVENTARIO / HISTORIAL -->
+            <ul class="nav nav-pills mb-4 gap-2" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#paneInventario" type="button">
+                        <i class="bi bi-grid-fill me-1"></i> Zapatillas y Stock
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link bg-dark text-secondary" data-bs-toggle="pill" data-bs-target="#paneMovimientos" type="button">
+                        <i class="bi bi-clock-history me-1"></i> Últimos Movimientos
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- PESTAÑA 1: CATÁLOGO CON PANEL DE FILTROS + TARJETAS -->
+                <div class="tab-pane fade show active" id="paneInventario">
+                    <div class="row g-4">
+                        <!-- PANEL DE FILTROS IZQUIERDO -->
+                        <div class="col-lg-3">
+                            <div class="sf-filter-panel">
+                                <div class="sf-filter-title">Estado de Stock</div>
+                                <div class="sf-status-grid">
+                                    <button type="button" class="sf-status-chip active" data-stock="TODOS" onclick="seleccionarStock(this)">
+                                        <span>Todos</span>
+                                        <span class="sf-chip-count" id="st-TODOS">0</span>
+                                    </button>
+                                    <button type="button" class="sf-status-chip" data-stock="OK" onclick="seleccionarStock(this)">
+                                        <span>Con stock</span>
+                                        <span class="sf-chip-count" id="st-OK">0</span>
+                                    </button>
+                                    <button type="button" class="sf-status-chip" data-stock="BAJO" onclick="seleccionarStock(this)">
+                                        <span>Stock bajo</span>
+                                        <span class="sf-chip-count" id="st-BAJO">0</span>
+                                    </button>
+                                    <button type="button" class="sf-status-chip" data-stock="AGOTADO" onclick="seleccionarStock(this)">
+                                        <span>Agotado</span>
+                                        <span class="sf-chip-count" id="st-AGOTADO">0</span>
+                                    </button>
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="sf-filter-title">Modelo</div>
+                                    <select id="filtroModelo" class="form-select form-select-sm" onchange="filtrarCatalogo()">
+                                        <option value="">Todos los modelos</option>
+                                        <option th:each="m : ${modelos}" th:value="${m.idModelo}" th:text="${m.codigo + ' - ' + m.nombre}"></option>
                                     </select>
                                 </div>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-5">
-                                        <label class="form-label small text-secondary">Talla</label>
-                                        <select name="idTalla" class="form-select form-select-sm" required>
-                                            <option th:each="t : ${tallas}" th:value="${t.idTalla}" th:text="${t.nombre}"></option>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <div class="sf-filter-title">Talla</div>
+                                        <select id="filtroTalla" class="form-select form-select-sm" onchange="filtrarCatalogo()">
+                                            <option value="">Todas</option>
+                                            <option th:each="t : ${tallas}" th:value="${t.idTalla}" th:text="${'T' + t.nombre}"></option>
                                         </select>
                                     </div>
-                                    <div class="col-7">
-                                        <label class="form-label small text-secondary">Color / Combinación</label>
-                                        <select name="idColor" class="form-select form-select-sm" required>
+                                    <div class="col-6">
+                                        <div class="sf-filter-title">Color</div>
+                                        <select id="filtroColor" class="form-select form-select-sm" onchange="filtrarCatalogo()">
+                                            <option value="">Todos</option>
                                             <option th:each="c : ${colores}" th:value="${c.idColor}" th:text="${c.nombre}"></option>
                                         </select>
                                     </div>
                                 </div>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-6">
-                                        <label class="form-label small text-secondary">Precio especial</label>
-                                        <input type="number" step="0.01" min="0" name="precioVenta" class="form-control form-control-sm" placeholder="Opcional">
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small text-secondary">Stock mínimo</label>
-                                        <input type="number" min="0" name="stockMinimo" value="5" class="form-control form-control-sm" required>
-                                    </div>
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label small text-secondary">Foto de este color (opcional)</label>
-                                    <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm">
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small text-secondary">SKU (vacío = automático)</label>
-                                    <input type="text" name="codigoSku" class="form-control form-control-sm" placeholder="Ej. MOD-001-42-BLANEG">
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-sm w-100">Crear Variante</button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
 
-                <!-- 3. Movimiento de Stock + Nuevo Color Bi/Tricolor -->
-                <div class="col-lg-4 d-flex flex-column gap-3">
-                    <div class="card">
-                        <div class="card-header fw-semibold">3. Entrada / Salida de Pares</div>
-                        <div class="card-body">
-                            <form th:action="@{/catalogo/movimientos}" method="post">
-                                <div class="mb-2">
-                                    <label class="form-label small text-secondary">Variante</label>
-                                    <select name="idVariante" class="form-select form-select-sm" required>
-                                        <option value="">-- Selecciona --</option>
-                                        <option th:each="inv : ${inventarios}" th:value="${inv.variante.idVariante}"
-                                                th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}"></option>
+                                <div class="mb-3">
+                                    <div class="sf-filter-title">Ordenar por</div>
+                                    <select id="ordenCatalogo" class="form-select form-select-sm" onchange="filtrarCatalogo()">
+                                        <option value="nombre">Nombre A-Z</option>
+                                        <option value="stock_asc">Menor stock primero</option>
+                                        <option value="stock_desc">Mayor stock primero</option>
+                                        <option value="precio_desc">Mayor precio</option>
+                                        <option value="precio_asc">Menor precio</option>
                                     </select>
                                 </div>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-7">
-                                        <select name="tipoMovimiento" class="form-select form-select-sm" required>
-                                            <option value="ENTRADA_PRODUCCION">Entrada (Producción)</option>
-                                            <option value="ENTRADA_AJUSTE">Entrada (Ajuste/Inicial)</option>
-                                            <option value="SALIDA_AJUSTE">Salida (Ajuste/Merma)</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-5">
-                                        <input type="number" min="1" name="cantidad" class="form-control form-control-sm" placeholder="Pares" required>
+
+                                <div class="mb-3">
+                                    <div class="sf-filter-title">Precio de Venta (S/)</div>
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <input type="number" id="catPrecioMin" min="0" class="form-control form-control-sm" placeholder="Mín." oninput="filtrarCatalogo()">
+                                        </div>
+                                        <div class="col-6">
+                                            <input type="number" id="catPrecioMax" min="0" class="form-control form-control-sm" placeholder="Máx." oninput="filtrarCatalogo()">
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="mb-2">
-                                    <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Motivo (opcional)">
+
+                                <button type="button" class="btn btn-outline-secondary btn-sm w-100" onclick="limpiarFiltrosCatalogo()">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i> Limpiar filtros
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- TARJETAS HORIZONTALES DE ZAPATILLAS -->
+                        <div class="col-lg-9">
+                            <div th:if="${#lists.isEmpty(inventarios)}" class="card">
+                                <div class="card-body text-center py-5">
+                                    <i class="bi bi-box-seam fs-1 text-secondary d-block mb-2"></i>
+                                    <div class="fw-semibold mb-1">Aún no tienes variantes registradas</div>
+                                    <div class="small text-secondary mb-3">Primero crea un Modelo y luego agrega sus tallas y colores con "Nueva Variante".</div>
+                                    <button type="button" class="btn btn-primary btn-sm me-2" data-bs-toggle="modal" data-bs-target="#modalNuevoModelo">+ Modelo</button>
+                                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalNuevaVariante">+ Nueva Variante</button>
                                 </div>
-                                <button type="submit" class="btn btn-success btn-sm w-100">Registrar Movimiento</button>
-                            </form>
+                            </div>
+
+                            <div id="sinResultadosCat" class="card d-none">
+                                <div class="card-body text-center text-secondary py-4">
+                                    No hay zapatillas que coincidan con esos filtros.
+                                </div>
+                            </div>
+
+                            <div id="listaTarjetasCatalogo" class="sf-stagger">
+                                <div th:each="inv : ${inventarios}"
+                                     th:with="estadoStock=${inv.stockActual == 0 ? 'AGOTADO' : (inv.stockActual <= inv.stockMinimo ? 'BAJO' : 'OK')}"
+                                     class="sf-order-card item-catalogo"
+                                     th:attr="data-stock-estado=${estadoStock},
+                                              data-modelo=${inv.variante.modelo.idModelo},
+                                              data-talla=${inv.variante.talla.idTalla},
+                                              data-color=${inv.variante.color.idColor},
+                                              data-stock=${inv.stockActual},
+                                              data-precio=${inv.variante.precioEfectivo},
+                                              data-nombre=${inv.variante.modelo.nombre + ' ' + inv.variante.talla.nombre}">
+
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                                        <!-- IZQUIERDA: FOTO + NOMBRE + BADGES -->
+                                        <div class="d-flex align-items-center gap-3 flex-grow-1" style="min-width: 260px;">
+                                            <div class="sf-order-thumb-box"
+                                                 th:classappend="${inv.variante.imagenEfectiva == null ? 'sf-order-thumb-empty' : ''}">
+                                                <img th:if="${inv.variante.imagenEfectiva != null}"
+                                                     th:src="${inv.variante.imagenEfectiva}"
+                                                     th:alt="${inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre}"
+                                                     class="sf-thumb" style="width: 100%; height: 100%; border: none; border-radius: 0;">
+                                                <i th:if="${inv.variante.imagenEfectiva == null}" class="bi bi-box-seam-fill"></i>
+                                            </div>
+
+                                            <div>
+                                                <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                                    <span class="fw-bold fs-6 text-white"
+                                                          th:text="${inv.variante.modelo.nombre + ' — Talla ' + inv.variante.talla.nombre}"></span>
+                                                    <span class="small text-warning fw-semibold" th:text="${inv.variante.codigoSku}"></span>
+                                                </div>
+
+                                                <div class="d-flex align-items-center flex-wrap gap-2 small">
+                                                    <span class="badge bg-secondary bg-opacity-25 text-light d-inline-flex align-items-center gap-1">
+                                                        <span class="sf-swatch" style="width: 12px; height: 12px;" th:styleappend="${inv.variante.color.estiloSwatch}"></span>
+                                                        <span th:text="${inv.variante.color.nombre}"></span>
+                                                    </span>
+
+                                                    <span class="text-secondary">
+                                                        Stock: <strong class="text-white" th:text="${inv.stockActual + ' pares'}"></strong>
+                                                        <span class="opacity-75" th:text="${'(mín. ' + inv.stockMinimo + ')'}"></span>
+                                                    </span>
+
+                                                    <span th:if="${estadoStock == 'AGOTADO'}" class="badge bg-danger bg-opacity-25 text-danger">
+                                                        <i class="bi bi-x-circle-fill me-1"></i>Agotado
+                                                    </span>
+                                                    <span th:if="${estadoStock == 'BAJO'}" class="badge bg-warning bg-opacity-25 text-warning">
+                                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Stock bajo
+                                                    </span>
+                                                    <span th:if="${estadoStock == 'OK'}" class="badge bg-success bg-opacity-25 text-success">
+                                                        Disponible
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- DERECHA: PRECIOS Y ACCIÓN RÁPIDA DE STOCK -->
+                                        <div class="d-flex align-items-center flex-wrap gap-4">
+                                            <div class="text-start">
+                                                <div class="sf-metric-label">Precio Base</div>
+                                                <div class="sf-metric-value fs-6 text-secondary"
+                                                     th:text="${'S/ ' + #numbers.formatDecimal(inv.variante.modelo.precioBase, 1, 2)}"></div>
+                                            </div>
+
+                                            <div class="text-end" style="min-width: 95px;">
+                                                <div class="sf-metric-label">Precio Venta</div>
+                                                <div class="sf-metric-value text-success"
+                                                     th:text="${'S/ ' + #numbers.formatDecimal(inv.variante.precioEfectivo, 1, 2)}"></div>
+                                            </div>
+
+                                            <button type="button" class="btn btn-outline-info btn-sm px-3"
+                                                    th:attr="data-id=${inv.variante.idVariante},
+                                                             data-label=${inv.variante.codigoSku + ' — ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}"
+                                                    onclick="abrirModalStock(this)">
+                                                <i class="bi bi-arrow-left-right me-1"></i> Stock
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Crear Color Uni / Bi / Tricolor -->
+                <!-- PESTAÑA 2: HISTORIAL DE MOVIMIENTOS -->
+                <div class="tab-pane fade" id="paneMovimientos">
                     <div class="card">
-                        <div class="card-header fw-semibold">4. Nuevo Color (1, 2 o 3 tonos)</div>
-                        <div class="card-body">
-                            <form th:action="@{/catalogo/colores}" method="post">
-                                <div class="row g-2 mb-2">
-                                    <div class="col-7">
-                                        <input type="text" name="nombre" class="form-control form-control-sm" placeholder="Ej. Blanco / Negro / Rojo" required maxlength="50">
-                                    </div>
-                                    <div class="col-5">
-                                        <select name="cantidadTonos" id="cantidadTonos" class="form-select form-select-sm" onchange="actualizarPickers()">
-                                            <option value="1">1 color</option>
-                                            <option value="2">Bicolor (2)</option>
-                                            <option value="3">Tricolor (3)</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <input type="color" name="hex1" id="hex1" value="#FFFFFF" class="form-control form-control-color form-control-sm" oninput="actualizarPreviewColor()">
-                                    <input type="color" name="hex2" id="hex2" value="#000000" class="form-control form-control-color form-control-sm d-none" oninput="actualizarPreviewColor()">
-                                    <input type="color" name="hex3" id="hex3" value="#DC2626" class="form-control form-control-color form-control-sm d-none" oninput="actualizarPreviewColor()">
-                                    <span class="small text-secondary ms-1">Vista:</span>
-                                    <span id="previewSwatch" class="sf-swatch" style="width: 24px; height: 24px; background: #FFFFFF;"></span>
-                                </div>
-                                <button type="submit" class="btn btn-outline-info btn-sm w-100">Guardar Color</button>
-                            </form>
+                        <div class="card-header fw-semibold">Últimos 20 Movimientos de Producto Terminado</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0 align-middle">
+                                <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Zapatilla / SKU</th>
+                                    <th>Movimiento</th>
+                                    <th class="text-center">Cantidad</th>
+                                    <th class="text-center">Stock Ant. → Nuevo</th>
+                                    <th>Motivo</th>
+                                    <th>Usuario</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(movimientos)}">
+                                    <td colspan="7" class="text-center text-secondary py-4">Sin movimientos registrados todavía.</td>
+                                </tr>
+                                <tr th:each="mov : ${movimientos}">
+                                    <td class="small text-secondary" th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                                    <td class="small">
+                                        <div class="fw-semibold" th:text="${mov.variante.modelo.nombre + ' T' + mov.variante.talla.nombre + ' ' + mov.variante.color.nombre}"></div>
+                                        <div class="text-warning" th:text="${mov.variante.codigoSku}"></div>
+                                    </td>
+                                    <td>
+                                        <span class="badge"
+                                              th:classappend="${#strings.startsWith(mov.tipoMovimiento, 'ENTRADA') ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'}"
+                                              th:text="${#strings.replace(mov.tipoMovimiento, '_', ' ')}"></span>
+                                    </td>
+                                    <td class="text-center fw-bold"
+                                        th:classappend="${#strings.startsWith(mov.tipoMovimiento, 'ENTRADA') ? 'text-success' : 'text-danger'}"
+                                        th:text="${(#strings.startsWith(mov.tipoMovimiento, 'ENTRADA') ? '+' : '-') + mov.cantidad}"></td>
+                                    <td class="text-center small" th:text="${mov.stockAnterior + ' → ' + mov.stockNuevo}"></td>
+                                    <td class="small text-secondary" th:text="${mov.motivo}"></td>
+                                    <td class="small" th:text="${mov.usuario.nombreUsuario}"></td>
+                                </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Tabla de Stock Actual con Fotos y Swatches -->
-            <div class="card mb-4">
-                <div class="card-header fw-semibold">Stock Disponible por Variante</div>
-                <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0 align-middle">
-                        <thead>
-                        <tr>
-                            <th>Foto</th>
-                            <th>SKU</th>
-                            <th>Modelo</th>
-                            <th>Talla</th>
-                            <th>Color</th>
-                            <th class="text-end">Precio (S/)</th>
-                            <th class="text-center">Stock</th>
-                            <th class="text-center">Estado</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:if="${#lists.isEmpty(inventarios)}">
-                            <td>
-                                <div class="d-flex align-items-center gap-2">
-                                    <img th:if="${inv.variante.imagenEfectiva != null}"
-                                         th:src="${inv.variante.imagenEfectiva}"
-                                         th:attr="data-titulo=${inv.variante.modelo.nombre + ' - ' + inv.variante.color.nombre}"
-                                         onclick="verFotoZapatilla(this.src, this.getAttribute('data-titulo'))"
-                                         class="sf-thumb" alt="Zapatilla">
-                                    <span th:if="${inv.variante.imagenEfectiva == null}" class="sf-thumb-placeholder">
-                                        <i class="bi bi-image"></i>
-                                    </span>
-
-                                    <form th:action="@{/catalogo/variantes/{id}/imagen(id=${inv.variante.idVariante})}"
-                                          method="post" enctype="multipart/form-data">
-                                        <label class="btn btn-outline-secondary btn-sm py-0 px-1" title="Subir foto desde tu dispositivo" style="cursor:pointer;">
-                                            <i class="bi bi-upload"></i>
-                                            <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"
-                                                   class="d-none" onchange="this.form.submit()">
-                                        </label>
-                                    </form>
-                                </div>
-                            </td>
-                            <td class="fw-semibold" th:text="${inv.variante.codigoSku}"></td>
-                            <td th:text="${inv.variante.modelo.nombre}"></td>
-                            <td th:text="${inv.variante.talla.nombre}"></td>
-                            <td>
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="sf-swatch" th:style="${inv.variante.color.estiloSwatch}"></span>
-                                    <span th:text="${inv.variante.color.nombre}"></span>
-                                </div>
-                            </td>
-                            <td class="text-end" th:text="${#numbers.formatDecimal(inv.variante.precioEfectivo, 1, 2)}"></td>
-                            <td class="text-center fw-bold" th:text="${inv.stockActual}"></td>
-                            <td class="text-center">
-                                <span th:if="${inv.stockActual <= inv.stockMinimo}" class="badge bg-danger bg-opacity-25 text-danger">Stock bajo</span>
-                                <span th:unless="${inv.stockActual <= inv.stockMinimo}" class="badge bg-success bg-opacity-25 text-success">OK</span>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Historial de Movimientos -->
-            <div class="card">
-                <div class="card-header fw-semibold">Últimos Movimientos de Inventario</div>
-                <div class="table-responsive">
-                    <table class="table table-sm mb-0 align-middle">
-                        <thead>
-                        <tr>
-                            <th>Fecha</th>
-                            <th>SKU</th>
-                            <th>Tipo</th>
-                            <th class="text-center">Cant.</th>
-                            <th class="text-center">Ant. → Nuevo</th>
-                            <th>Motivo</th>
-                            <th>Usuario</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:if="${#lists.isEmpty(movimientos)}">
-                            <td colspan="7" class="text-center text-secondary py-3">Sin movimientos registrados todavía.</td>
-                        </tr>
-                        <tr th:each="mov : ${movimientos}">
-                            <td class="small" th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
-                            <td class="fw-semibold" th:text="${mov.variante.codigoSku}"></td>
-                            <td class="small" th:text="${mov.tipoMovimiento}"></td>
-                            <td class="text-center fw-bold" th:text="${mov.cantidad}"></td>
-                            <td class="text-center" th:text="${mov.stockAnterior + ' → ' + mov.stockNuevo}"></td>
-                            <td class="small" th:text="${mov.motivo}"></td>
-                            <td class="small" th:text="${mov.usuario.nombreUsuario}"></td>
-                        </tr>
-                        </tbody>
-                    </table>
                 </div>
             </div>
         </main>
     </div>
 </div>
 
+<!-- MODAL 1: AJUSTAR STOCK -->
+<div class="modal fade" id="modalAjustarStock" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: #16191F; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-left-right text-warning me-2"></i>Mover Stock</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form th:action="@{/catalogo/movimientos}" method="post">
+                <div class="modal-body">
+                    <input type="hidden" name="idVariante" id="movIdVariante">
+                    <div class="p-2 px-3 rounded mb-3 small fw-semibold text-warning"
+                         style="background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.25);"
+                         id="movLabelVariante">Zapatilla</div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <label class="form-label small">Tipo de movimiento</label>
+                            <select name="tipoMovimiento" class="form-select form-select-sm" required>
+                                <option value="ENTRADA_PRODUCCION">Entrada (Producción)</option>
+                                <option value="ENTRADA_AJUSTE">Entrada (Ajuste / Inventario)</option>
+                                <option value="SALIDA_AJUSTE">Salida (Ajuste / Merma)</option>
+                            </select>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small">Cantidad (pares)</label>
+                            <input type="number" name="cantidad" min="1" value="1" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small">Motivo (opcional)</label>
+                        <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Ej. Conteo físico de almacén">
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Aplicar Movimiento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: NUEVA VARIANTE -->
+<div class="modal fade" id="modalNuevaVariante" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: #16191F; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle text-success me-2"></i>Nueva Variante de Zapatilla</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form th:action="@{/catalogo/variantes}" method="post" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small">Modelo</label>
+                        <select name="idModelo" class="form-select form-select-sm" required>
+                            <option value="">-- Selecciona modelo --</option>
+                            <option th:each="m : ${modelos}" th:value="${m.idModelo}"
+                                    th:text="${m.codigo + ' - ' + m.nombre + ' (S/ ' + #numbers.formatDecimal(m.precioBase, 1, 2) + ')'}"></option>
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small">Talla</label>
+                            <select name="idTalla" class="form-select form-select-sm" required>
+                                <option value="">-- Talla --</option>
+                                <option th:each="t : ${tallas}" th:value="${t.idTalla}" th:text="${t.nombre}"></option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Color</label>
+                            <select name="idColor" class="form-select form-select-sm" required>
+                                <option value="">-- Color --</option>
+                                <option th:each="c : ${colores}" th:value="${c.idColor}" th:text="${c.nombre}"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label small">SKU (opc.)</label>
+                            <input type="text" name="codigoSku" class="form-control form-control-sm" placeholder="Auto">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small">Precio Venta</label>
+                            <input type="number" step="0.01" min="0" name="precioVenta" class="form-control form-control-sm" placeholder="Base">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small">Stock Mín.</label>
+                            <input type="number" min="0" name="stockMinimo" value="5" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small">Foto de esta variante (opcional)</label>
+                        <input type="file" name="imagen" accept="image/png,image/jpeg,image/webp" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success btn-sm px-4">Crear Variante</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: NUEVO MODELO -->
+<div class="modal fade" id="modalNuevoModelo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: #16191F; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title fw-bold"><i class="bi bi-stars text-warning me-2"></i>Registrar Nuevo Modelo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form th:action="@{/catalogo/modelos}" method="post" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-5">
+                            <label class="form-label small">Código</label>
+                            <input type="text" name="codigo" class="form-control form-control-sm" placeholder="Ej. MOD-005" required>
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label small">Precio Base (S/)</label>
+                            <input type="number" step="0.01" min="0" name="precioBase" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Nombre del modelo</label>
+                        <input type="text" name="nombre" class="form-control form-control-sm" placeholder="Ej. Urban Runner Pro" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Descripción (opcional)</label>
+                        <input type="text" name="descripcion" class="form-control form-control-sm" placeholder="Ej. Capellada malla respirable, suela EVA">
+                    </div>
+                    <div>
+                        <label class="form-label small">Foto principal del modelo (opcional)</label>
+                        <input type="file" name="imagen" accept="image/png,image/jpeg,image/webp" class="form-control form-control-sm">
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Guardar Modelo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 4: NUEVO COLOR (1, 2 o 3 TONOS) -->
+<div class="modal fade" id="modalNuevoColor" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="background: #16191F; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title fw-bold"><i class="bi bi-palette text-warning me-2"></i>Nuevo Color / Combinación</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form th:action="@{/catalogo/colores}" method="post">
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <label class="form-label small">Nombre del color</label>
+                            <input type="text" name="nombre" class="form-control form-control-sm" placeholder="Ej. Negro / Dorado" required>
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small">Cantidad de tonos</label>
+                            <select name="cantidadTonos" id="selTonos" class="form-select form-select-sm" onchange="actualizarTonos()">
+                                <option value="1">1 tono</option>
+                                <option value="2">2 tonos</option>
+                                <option value="3">3 tonos</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <label class="form-label small">Tono 1</label>
+                            <input type="color" name="hex1" value="#111827" class="form-control form-control-color w-100">
+                        </div>
+                        <div class="col-4 d-none" id="wrapHex2">
+                            <label class="form-label small">Tono 2</label>
+                            <input type="color" name="hex2" value="#F59E0B" class="form-control form-control-color w-100">
+                        </div>
+                        <div class="col-4 d-none" id="wrapHex3">
+                            <label class="form-label small">Tono 3</label>
+                            <input type="color" name="hex3" value="#FFFFFF" class="form-control form-control-color w-100">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Guardar Color</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
-    function actualizarPickers() {
-        const tonos = parseInt(document.getElementById('cantidadTonos').value, 10);
-        document.getElementById('hex2').classList.toggle('d-none', tonos < 2);
-        document.getElementById('hex3').classList.toggle('d-none', tonos < 3);
-        actualizarPreviewColor();
+    let stockFiltro = 'TODOS';
+
+    function contarStocks() {
+        const items = document.querySelectorAll('.item-catalogo');
+        const c = { TODOS: items.length, OK: 0, BAJO: 0, AGOTADO: 0 };
+        items.forEach(el => {
+            const st = el.getAttribute('data-stock-estado');
+            if (c[st] !== undefined) c[st]++;
+        });
+        Object.keys(c).forEach(k => {
+            const badge = document.getElementById('st-' + k);
+            if (badge) badge.textContent = c[k];
+        });
     }
 
-    function actualizarPreviewColor() {
-        const tonos = parseInt(document.getElementById('cantidadTonos').value, 10);
-        const h1 = document.getElementById('hex1').value;
-        const h2 = document.getElementById('hex2').value;
-        const h3 = document.getElementById('hex3').value;
-        const swatch = document.getElementById('previewSwatch');
-        if (tonos === 1) {
-            swatch.style.background = h1;
-        } else if (tonos === 2) {
-            swatch.style.background = `linear-gradient(135deg, ${h1} 50%, ${h2} 50%)`;
-        } else {
-            swatch.style.background = `conic-gradient(${h1} 0deg 120deg, ${h2} 120deg 240deg, ${h3} 240deg 360deg)`;
-        }
+    function seleccionarStock(btn) {
+        document.querySelectorAll('.sf-status-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        stockFiltro = btn.getAttribute('data-stock');
+        filtrarCatalogo();
     }
+
+    function filtrarCatalogo() {
+        const txt = (document.getElementById('buscarCatalogo').value || '').trim().toLowerCase();
+        const mod = document.getElementById('filtroModelo').value;
+        const tal = document.getElementById('filtroTalla').value;
+        const col = document.getElementById('filtroColor').value;
+        const pMin = parseFloat(document.getElementById('catPrecioMin').value);
+        const pMax = parseFloat(document.getElementById('catPrecioMax').value);
+        const orden = document.getElementById('ordenCatalogo').value;
+
+        const cont = document.getElementById('listaTarjetasCatalogo');
+        const items = Array.from(cont.querySelectorAll('.item-catalogo'));
+
+        items.sort((a, b) => {
+            const sA = parseInt(a.getAttribute('data-stock') || '0', 10);
+            const sB = parseInt(b.getAttribute('data-stock') || '0', 10);
+            const pA = parseFloat(a.getAttribute('data-precio') || '0');
+            const pB = parseFloat(b.getAttribute('data-precio') || '0');
+            const nA = (a.getAttribute('data-nombre') || '').toLowerCase();
+            const nB = (b.getAttribute('data-nombre') || '').toLowerCase();
+            if (orden === 'stock_asc') return sA - sB;
+            if (orden === 'stock_desc') return sB - sA;
+            if (orden === 'precio_desc') return pB - pA;
+            if (orden === 'precio_asc') return pA - pB;
+            return nA.localeCompare(nB);
+        });
+        items.forEach(el => cont.appendChild(el));
+
+        let visibles = 0;
+        items.forEach(el => {
+            const st = el.getAttribute('data-stock-estado');
+            const p = parseFloat(el.getAttribute('data-precio') || '0');
+            const okSt = (stockFiltro === 'TODOS' || st === stockFiltro);
+            const okTxt = (!txt || el.textContent.toLowerCase().includes(txt));
+            const okMod = (!mod || el.getAttribute('data-modelo') === mod);
+            const okTal = (!tal || el.getAttribute('data-talla') === tal);
+            const okCol = (!col || el.getAttribute('data-color') === col);
+            const okMin = (isNaN(pMin) || p >= pMin);
+            const okMax = (isNaN(pMax) || p <= pMax);
+
+            const show = okSt && okTxt && okMod && okTal && okCol && okMin && okMax;
+            el.style.display = show ? '' : 'none';
+            if (show) visibles++;
+        });
+
+        document.getElementById('cntCatVisibles').textContent = visibles;
+        const sinRes = document.getElementById('sinResultadosCat');
+        if (sinRes) sinRes.classList.toggle('d-none', visibles > 0 || items.length === 0);
+    }
+
+    function limpiarFiltrosCatalogo() {
+        document.getElementById('buscarCatalogo').value = '';
+        document.getElementById('filtroModelo').value = '';
+        document.getElementById('filtroTalla').value = '';
+        document.getElementById('filtroColor').value = '';
+        document.getElementById('catPrecioMin').value = '';
+        document.getElementById('catPrecioMax').value = '';
+        document.getElementById('ordenCatalogo').value = 'nombre';
+        const btnTodos = document.querySelector('.sf-status-chip[data-stock="TODOS"]');
+        if (btnTodos) seleccionarStock(btnTodos);
+    }
+
+    function abrirModalStock(btn) {
+        document.getElementById('movIdVariante').value = btn.getAttribute('data-id');
+        document.getElementById('movLabelVariante').textContent = btn.getAttribute('data-label');
+        new bootstrap.Modal(document.getElementById('modalAjustarStock')).show();
+    }
+
+    function actualizarTonos() {
+        const n = parseInt(document.getElementById('selTonos').value, 10);
+        document.getElementById('wrapHex2').classList.toggle('d-none', n < 2);
+        document.getElementById('wrapHex3').classList.toggle('d-none', n < 3);
+    }
+
+    document.addEventListener('DOMContentLoaded', contarStocks);
 </script>
 <div th:replace="~{fragments/layout :: scripts}"></div>
 </body>

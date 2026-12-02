@@ -1,42 +1,56 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // Menú móvil
-    const btnMenu = document.getElementById('sfMenuToggle');
+    // 1. Menú lateral en móvil
+    const toggleBtn = document.getElementById('sfMenuToggle');
     const sidebar = document.getElementById('sfSidebar');
     const backdrop = document.getElementById('sfBackdrop');
 
-    const toggleMenu = () => {
-        if (!sidebar || !backdrop) return;
-        sidebar.classList.toggle('open');
-        backdrop.classList.toggle('show');
-    };
-    if (btnMenu) btnMenu.addEventListener('click', toggleMenu);
-    if (backdrop) backdrop.addEventListener('click', toggleMenu);
+    if (toggleBtn && sidebar && backdrop) {
+        const cerrar = () => {
+            sidebar.classList.remove('open');
+            backdrop.classList.remove('show');
+        };
+        toggleBtn.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            backdrop.classList.toggle('show');
+        });
+        backdrop.addEventListener('click', cerrar);
+    }
 
-    // Buscador rápido del topbar: filtra filas de las tablas de la pantalla actual
-    const inputFiltro = document.getElementById('sfFiltroTabla');
-    if (inputFiltro) {
-        inputFiltro.addEventListener('input', () => {
-            const texto = inputFiltro.value.toLowerCase().trim();
-            document.querySelectorAll('table tbody tr').forEach(tr => {
-                if (tr.classList.contains('fila-detalle') || tr.classList.contains('fila-venta')) return;
-                tr.style.display = tr.textContent.toLowerCase().includes(texto) ? '' : 'none';
+    // 2. Buscador global en vivo sobre las tablas de la pantalla actual
+    const filtro = document.getElementById('sfFiltroTabla');
+    if (filtro) {
+        filtro.addEventListener('input', () => {
+            const texto = filtro.value.trim().toLowerCase();
+            document.querySelectorAll('main table tbody tr').forEach(fila => {
+                if (fila.classList.contains('fila-detalle')) return;
+                const contenido = fila.textContent.toLowerCase();
+                fila.style.display = contenido.includes(texto) ? '' : 'none';
             });
         });
     }
 
-    // Auto-ocultar alertas de éxito
+    // 3. Zoom global de fotos de zapatillas
+    const modalEl = document.getElementById('sfModalImagen');
+    if (modalEl && window.bootstrap) {
+        const modal = new bootstrap.Modal(modalEl);
+        const modalImg = document.getElementById('sfModalImagenSrc');
+        const modalTit = document.getElementById('sfModalImagenTitulo');
+
+        document.addEventListener('click', (e) => {
+            const img = e.target.closest('img[data-zoom], img.sf-thumb');
+            if (!img) return;
+            modalImg.src = img.src;
+            modalTit.textContent = img.getAttribute('alt') || 'Vista de zapatilla';
+            modal.show();
+        });
+    }
+
+    // 4. Desvanecer suavemente alertas de éxito después de 5 segundos
     document.querySelectorAll('.alert-success').forEach(alerta => {
         setTimeout(() => {
-            alerta.style.transition = 'opacity 0.5s ease';
+            alerta.style.transition = 'opacity 0.4s ease';
             alerta.style.opacity = '0';
-            setTimeout(() => alerta.remove(), 500);
-        }, 4500);
+            setTimeout(() => alerta.remove(), 400);
+        }, 5000);
     });
 });
-
-function verFotoZapatilla(url, titulo) {
-    if (!url) return;
-    document.getElementById('sfModalImagenSrc').src = url;
-    document.getElementById('sfModalImagenTitulo').textContent = titulo || 'Vista de zapatilla';
-    new bootstrap.Modal(document.getElementById('sfModalImagen')).show();
-}

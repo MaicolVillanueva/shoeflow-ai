@@ -6,227 +6,566 @@
     <div th:replace="~{fragments/layout :: sidebar('ventas')}"></div>
 
     <div class="sf-main">
-        <header th:replace="~{fragments/layout :: topbar('Registro de Ventas')}"></header>
+        <header th:replace="~{fragments/layout :: topbar('Registro e Historial de Ventas')}"></header>
 
         <main class="sf-content">
             <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
             <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
-            <div th:if="${pedidoOrigen != null}" class="alert alert-info py-2">
-                Facturando desde el pedido <strong th:text="${pedidoOrigen.codigo}"></strong>.
-                <a th:href="@{/ventas}" class="ms-2 small">Cambiar a venta directa</a>
+
+            <div th:if="${pedidoOrigen != null}" class="alert alert-warning py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>
+                    <i class="bi bi-bag-check-fill me-1"></i>
+                    Facturando desde el pedido <strong th:text="${pedidoOrigen.codigo}"></strong>
+                    (<span th:text="${pedidoOrigen.cliente.nombreRazonSocial}"></span>).
+                </span>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-success btn-sm py-0" data-bs-toggle="modal" data-bs-target="#modalNuevaVenta">
+                        Abrir formulario
+                    </button>
+                    <a th:href="@{/ventas}" class="btn btn-outline-secondary btn-sm py-0">Cambiar a venta directa</a>
+                </div>
             </div>
 
-            <!-- Formulario de Nueva Venta -->
-            <div class="card mb-4">
-                <div class="card-header fw-semibold">Nueva Venta (Descuenta Stock Automáticamente)</div>
-                <div class="card-body">
-                    <form th:action="@{/ventas/crear}" method="post">
-                        <input type="hidden" name="idPedido" th:value="${pedidoOrigen != null ? pedidoOrigen.idPedido : ''}">
+            <!-- BARRA SUPERIOR -->
+            <div class="sf-orders-header">
+                <div class="d-flex align-items-center gap-3">
+                    <h4 class="mb-0 fw-bold">Ventas</h4>
+                    <span class="sf-total-pill">
+                        <strong class="text-light" id="cntVentasVisibles" th:text="${#lists.size(ventas)}">0</strong> ventas
+                    </span>
+                </div>
 
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-4">
-                                <label class="form-label small text-secondary">Cliente</label>
-                                <select name="idCliente" class="form-select form-select-sm" required>
-                                    <option value="">-- Selecciona un cliente --</option>
-                                    <option th:each="c : ${clientes}" th:value="${c.idCliente}"
-                                            th:selected="${pedidoOrigen != null and pedidoOrigen.cliente.idCliente == c.idCliente}"
-                                            th:text="${c.nombreRazonSocial + ' (Créd: S/ ' + c.limiteCredito + ' / ' + c.diasCredito + 'd)'}">
-                                    </option>
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small text-secondary">Tipo de venta</label>
-                                <select name="tipoVenta" id="tipoVenta" class="form-select form-select-sm" onchange="toggleCredito()">
-                                    <option value="CONTADO">CONTADO</option>
-                                    <option value="CREDITO">CRÉDITO</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small text-secondary">Método de pago</label>
-                                <select name="metodoPagoInicial" class="form-select form-select-sm">
-                                    <option value="EFECTIVO">Efectivo</option>
-                                    <option value="YAPE">Yape</option>
-                                    <option value="PLIN">Plin</option>
-                                    <option value="TRANSFERENCIA">Transferencia</option>
-                                    <option value="TARJETA">Tarjeta</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small text-secondary">Referencia / Operación (opc.)</label>
-                                <input type="text" name="referenciaInicial" class="form-control form-control-sm" placeholder="N° Yape o transferencia">
-                            </div>
+                <div class="d-flex align-items-center flex-wrap gap-2 flex-grow-1 justify-content-end">
+                    <div class="sf-orders-search">
+                        <i class="bi bi-search"></i>
+                        <input type="text" id="buscarVenta" placeholder="Buscar por código, cliente, pedido o modelo..." oninput="filtrarVentas()">
+                    </div>
+
+                    <button type="button" class="btn btn-success px-3 d-flex align-items-center gap-2"
+                            data-bs-toggle="modal" data-bs-target="#modalNuevaVenta">
+                        <i class="bi bi-plus-lg"></i> Nueva Venta
+                    </button>
+                </div>
+            </div>
+
+            <!-- CUERPO EN 2 COLUMNAS: FILTROS (IZQ) + TARJETAS DE VENTAS (DER) -->
+            <div class="row g-4">
+                <!-- PANEL DE FILTROS IZQUIERDO -->
+                <div class="col-lg-3">
+                    <div class="sf-filter-panel">
+                        <div class="sf-filter-title">Estado de Pago</div>
+                        <div class="sf-status-grid">
+                            <button type="button" class="sf-status-chip active" data-pago="TODOS" onclick="seleccionarPago(this)">
+                                <span>Todas</span>
+                                <span class="sf-chip-count" id="vp-TODOS">0</span>
+                            </button>
+                            <button type="button" class="sf-status-chip" data-pago="PAGADO" onclick="seleccionarPago(this)">
+                                <span>Pagadas</span>
+                                <span class="sf-chip-count" id="vp-PAGADO">0</span>
+                            </button>
+                            <button type="button" class="sf-status-chip" data-pago="PENDIENTE" onclick="seleccionarPago(this)">
+                                <span>Con saldo</span>
+                                <span class="sf-chip-count" id="vp-PENDIENTE">0</span>
+                            </button>
+                            <button type="button" class="sf-status-chip" data-pago="VENCIDO" onclick="seleccionarPago(this)">
+                                <span>Vencidas</span>
+                                <span class="sf-chip-count" id="vp-VENCIDO">0</span>
+                            </button>
                         </div>
 
-                        <!-- Campos solo para CRÉDITO -->
-                        <div id="bloqueCredito" class="row g-3 mb-3 p-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25 rounded d-none">
-                            <div class="col-md-3">
-                                <label class="form-label small text-secondary">Adelanto inicial (S/)</label>
-                                <input type="number" step="0.01" min="0" value="0.00" name="pagoInicial" class="form-control form-control-sm">
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small text-secondary">Fecha vencimiento (opc.)</label>
-                                <input type="date" name="fechaVencimiento" class="form-control form-control-sm">
-                                <div class="form-text">Vacío = usa días de crédito del cliente.</div>
-                            </div>
-                            <div class="col-md-6 d-flex align-items-center">
-                                <div class="form-check mt-2">
-                                    <input class="form-check-input" type="checkbox" name="autorizarExcesoCredito" value="true" id="chkExceso">
-                                    <label class="form-check-label small" for="chkExceso">
-                                        Autorizar exceso de límite de crédito (permiso administrativo)
-                                    </label>
+                        <div class="mb-3">
+                            <div class="sf-filter-title">Tipo de Venta</div>
+                            <select id="filtroTipoVenta" class="form-select form-select-sm" onchange="filtrarVentas()">
+                                <option value="">Contado y Crédito</option>
+                                <option value="CONTADO">Solo Contado</option>
+                                <option value="CREDITO">Solo Crédito</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="sf-filter-title">Cliente</div>
+                            <select id="filtroClienteVenta" class="form-select form-select-sm" onchange="filtrarVentas()">
+                                <option value="">Todos los clientes</option>
+                                <option th:each="c : ${clientes}" th:value="${c.idCliente}" th:text="${c.nombreRazonSocial}"></option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="sf-filter-title">Ordenar por</div>
+                            <select id="ordenVentas" class="form-select form-select-sm" onchange="filtrarVentas()">
+                                <option value="recientes">Más recientes primero</option>
+                                <option value="antiguas">Más antiguas primero</option>
+                                <option value="monto_desc">Mayor monto total</option>
+                                <option value="saldo_desc">Mayor saldo pendiente</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="sf-filter-title">Monto Total (S/)</div>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <input type="number" id="ventaMin" min="0" class="form-control form-control-sm" placeholder="Mín." oninput="filtrarVentas()">
+                                </div>
+                                <div class="col-6">
+                                    <input type="number" id="ventaMax" min="0" class="form-control form-control-sm" placeholder="Máx." oninput="filtrarVentas()">
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Detalle de Zapatillas -->
-                        <div class="table-responsive mb-2">
-                            <table class="table table-sm align-middle">
-                                <thead>
-                                <tr>
-                                    <th style="width: 48%">Variante (Stock disponible)</th>
-                                    <th style="width: 15%">Pares</th>
-                                    <th style="width: 17%">Precio Unit. (S/)</th>
-                                    <th style="width: 15%" class="text-end">Subtotal</th>
-                                    <th style="width: 5%"></th>
-                                </tr>
-                                </thead>
-                                <tbody id="tbodyVenta">
-                                <th:block th:if="${pedidoOrigen != null}">
-                                    <tr th:each="dp : ${pedidoOrigen.detalles}" class="fila-venta">
-                                        <td>
-                                            <select name="varianteIds" class="form-select form-select-sm sel-variante" required onchange="actualizarPrecio(this)">
-                                                <option value="" data-precio="0">-- Selecciona zapatilla --</option>
-                                                <option th:each="inv : ${inventarios}"
-                                                        th:value="${inv.variante.idVariante}"
-                                                        th:selected="${inv.variante.idVariante == dp.variante.idVariante}"
-                                                        th:attr="data-precio=${inv.variante.precioEfectivo}"
-                                                        th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}">
-                                                </option>
-                                            </select>
-                                        </td>
-                                        <td>
-                                            <input type="number" name="cantidades" min="1" th:value="${dp.cantidad}"
-                                                   class="form-control form-control-sm inp-cant" required oninput="recalcularTotal()">
-                                        </td>
-                                        <td>
-                                            <input type="number" name="precios" step="0.01" min="0" th:value="${dp.precioUnitario}"
-                                                   class="form-control form-control-sm inp-precio" required oninput="recalcularTotal()">
-                                        </td>
-                                        <td class="text-end fw-semibold cel-subtotal">S/ 0.00</td>
-                                        <td class="text-end">
-                                            <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="quitarFila(this)">×</button>
-                                        </td>
-                                    </tr>
-                                </th:block>
+                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" onclick="limpiarFiltrosVentas()">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Limpiar filtros
+                        </button>
+                    </div>
+                </div>
 
-                                <tr th:if="${pedidoOrigen == null}" class="fila-venta">
-                                    <td>
-                                        <select name="varianteIds" class="form-select form-select-sm sel-variante" required onchange="actualizarPrecio(this)">
-                                            <option value="" data-precio="0">-- Selecciona zapatilla --</option>
-                                            <option th:each="inv : ${inventarios}"
-                                                    th:value="${inv.variante.idVariante}"
-                                                    th:attr="data-precio=${inv.variante.precioEfectivo}"
-                                                    th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}">
-                                            </option>
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <input type="number" name="cantidades" min="1" value="1"
-                                               class="form-control form-control-sm inp-cant" required oninput="recalcularTotal()">
-                                    </td>
-                                    <td>
-                                        <input type="number" name="precios" step="0.01" min="0" value="0.00"
-                                               class="form-control form-control-sm inp-precio" required oninput="recalcularTotal()">
-                                    </td>
-                                    <td class="text-end fw-semibold cel-subtotal">S/ 0.00</td>
-                                    <td class="text-end">
-                                        <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="quitarFila(this)">×</button>
-                                    </td>
-                                </tr>
-                                </tbody>
-                            </table>
+                <!-- TARJETAS HORIZONTALES DE VENTAS -->
+                <div class="col-lg-9">
+                    <div th:if="${#lists.isEmpty(ventas)}" class="card">
+                        <div class="card-body text-center py-5">
+                            <i class="bi bi-bag-x fs-1 text-secondary d-block mb-2"></i>
+                            <div class="fw-semibold mb-1">Aún no hay ventas registradas</div>
+                            <div class="small text-secondary mb-3">Haz clic en "+ Nueva Venta" para facturar y descontar tu stock automáticamente.</div>
+                            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalNuevaVenta">
+                                <i class="bi bi-plus-lg me-1"></i> Nueva Venta
+                            </button>
                         </div>
+                    </div>
 
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <button type="button" class="btn btn-outline-info btn-sm" onclick="agregarFila()">+ Agregar otra zapatilla</button>
-                            <div class="d-flex align-items-center gap-3">
-                                <span class="fs-5 fw-bold">Total: <span id="totalVenta" class="text-success">S/ 0.00</span></span>
-                                <button type="submit" class="btn btn-success btn-sm">Confirmar Venta</button>
+                    <div id="sinResultadosVentas" class="card d-none">
+                        <div class="card-body text-center text-secondary py-4">
+                            No se encontraron ventas con esos filtros.
+                        </div>
+                    </div>
+
+                    <div id="listaTarjetasVentas" class="sf-stagger">
+                        <div th:each="v, stat : ${ventas}"
+                             th:with="grupoPago=${v.estadoCalculado == 'PAGADO' ? 'PAGADO' : (v.estadoCalculado == 'VENCIDO' ? 'VENCIDO' : 'PENDIENTE')}"
+                             class="sf-order-card item-venta"
+                             th:attr="data-pago=${grupoPago},
+                                      data-tipo=${v.tipoVenta},
+                                      data-cliente=${v.cliente.idCliente},
+                                      data-monto=${v.total},
+                                      data-saldo=${v.saldoPendiente},
+                                      data-idx=${stat.index}">
+
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                                <!-- IZQUIERDA: FOTO + INFO PRINCIPAL -->
+                                <div class="d-flex align-items-center gap-3 flex-grow-1" style="min-width: 260px;">
+                                    <div class="sf-order-thumb-box"
+                                         th:classappend="${#lists.isEmpty(v.detalles) or v.detalles[0].variante.imagenEfectiva == null ? 'sf-order-thumb-empty' : ''}">
+                                        <img th:if="${!#lists.isEmpty(v.detalles) and v.detalles[0].variante.imagenEfectiva != null}"
+                                             th:src="${v.detalles[0].variante.imagenEfectiva}"
+                                             th:alt="${v.detalles[0].variante.modelo.nombre + ' - ' + v.detalles[0].variante.color.nombre}"
+                                             class="sf-thumb" style="width: 100%; height: 100%; border: none; border-radius: 0;">
+                                        <i th:if="${#lists.isEmpty(v.detalles) or v.detalles[0].variante.imagenEfectiva == null}"
+                                           class="bi bi-receipt-cutoff"></i>
+                                        <span th:if="${#lists.size(v.detalles) > 1}"
+                                              class="sf-order-more-badge"
+                                              th:text="${'+' + (#lists.size(v.detalles) - 1)}"></span>
+                                    </div>
+
+                                    <div>
+                                        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                            <span class="fw-bold text-warning" th:text="${v.codigo}"></span>
+                                            <span class="fw-bold fs-6 text-white" th:text="${v.cliente.nombreRazonSocial}"></span>
+                                        </div>
+
+                                        <div class="d-flex align-items-center flex-wrap gap-2 small">
+                                            <span class="badge"
+                                                  th:classappend="${v.estadoCalculado == 'PAGADO' ? 'bg-success bg-opacity-25 text-success' :
+                                                                  (v.estadoCalculado == 'VENCIDO' ? 'bg-danger bg-opacity-25 text-danger' : 'bg-warning bg-opacity-25 text-warning')}"
+                                                  th:text="${v.estadoCalculado}"></span>
+
+                                            <span class="badge bg-secondary bg-opacity-25 text-light" th:text="${v.tipoVenta}"></span>
+
+                                            <span class="badge bg-secondary bg-opacity-25 text-light"
+                                                  th:text="${v.totalPares + ' pares'}"></span>
+
+                                            <span class="text-secondary">
+                                                <i class="bi bi-calendar3 me-1"></i>
+                                                <span th:text="${#temporals.format(v.fecha, 'dd/MM/yyyy HH:mm')}"></span>
+                                            </span>
+                                        </div>
+
+                                        <div class="small text-secondary mt-1 d-flex align-items-center flex-wrap gap-2">
+                                            <span th:if="${v.pedido != null}" class="text-warning">
+                                                <i class="bi bi-link-45deg"></i><span th:text="${'Pedido ' + v.pedido.codigo}"></span>
+                                            </span>
+                                            <span th:if="${v.fechaVencimiento != null}"
+                                                  th:text="${'Vence: ' + #temporals.format(v.fechaVencimiento, 'dd/MM/yyyy')}"></span>
+                                            <span th:each="det, dStat : ${v.detalles}" th:if="${dStat.index < 2}" class="d-inline-flex align-items-center gap-1">
+                                                <span class="sf-swatch" style="width: 12px; height: 12px;" th:styleappend="${det.variante.color.estiloSwatch}"></span>
+                                                <span th:text="${det.cantidad + 'x ' + det.variante.modelo.nombre + ' T' + det.variante.talla.nombre}"></span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- DERECHA: MONTOS Y ACCIONES -->
+                                <div class="d-flex align-items-center flex-wrap gap-4">
+                                    <div class="text-end">
+                                        <div class="sf-metric-label">Total</div>
+                                        <div class="sf-metric-value fs-6"
+                                             th:text="${'S/ ' + #numbers.formatDecimal(v.total, 1, 2)}"></div>
+                                    </div>
+
+                                    <div class="text-end">
+                                        <div class="sf-metric-label">Pagado</div>
+                                        <div class="sf-metric-value fs-6 text-success"
+                                             th:text="${'S/ ' + #numbers.formatDecimal(v.totalPagado, 1, 2)}"></div>
+                                    </div>
+
+                                    <div class="text-end" style="min-width: 95px;">
+                                        <div class="sf-metric-label">Saldo</div>
+                                        <div class="sf-metric-value"
+                                             th:classappend="${v.saldoPendiente > 0 ? 'text-danger' : 'text-secondary'}"
+                                             th:text="${'S/ ' + #numbers.formatDecimal(v.saldoPendiente, 1, 2)}"></div>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2">
+                                        <a th:if="${v.saldoPendiente > 0}"
+                                           th:href="@{/cobranzas(clienteId=${v.cliente.idCliente})}"
+                                           class="btn btn-primary btn-sm px-3" title="Registrar abono en Cobranzas">
+                                            <i class="bi bi-wallet2 me-1"></i> Cobrar
+                                        </a>
+
+                                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                                data-bs-toggle="collapse"
+                                                th:attr="data-bs-target=${'#detVenta-' + v.idVenta}"
+                                                title="Ver detalle de zapatillas vendidas">
+                                            <i class="bi bi-three-dots"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- DETALLE DESPLEGABLE -->
+                            <div class="collapse sf-order-details-collapse" th:id="${'detVenta-' + v.idVenta}">
+                                <div class="small fw-semibold text-secondary mb-2">Detalle completo de la venta:</div>
+                                <div th:each="det : ${v.detalles}" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 small">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img th:if="${det.variante.imagenEfectiva != null}"
+                                             th:src="${det.variante.imagenEfectiva}"
+                                             th:alt="${det.variante.modelo.nombre + ' - ' + det.variante.color.nombre}"
+                                             class="sf-thumb" style="width: 36px; height: 36px;">
+                                        <span th:if="${det.variante.imagenEfectiva == null}" class="sf-thumb-placeholder" style="width: 36px; height: 36px;">
+                                            <i class="bi bi-image"></i>
+                                        </span>
+                                        <span class="sf-swatch" th:style="${det.variante.color.estiloSwatch}"></span>
+                                        <span class="fw-semibold" th:text="${det.cantidad + 'x'}"></span>
+                                        <span th:text="${det.variante.modelo.nombre + ' T' + det.variante.talla.nombre + ' ' + det.variante.color.nombre}"></span>
+                                    </div>
+                                    <div class="text-secondary">
+                                        <span th:text="${'S/ ' + #numbers.formatDecimal(det.precioUnitario, 1, 2) + ' c/u'}"></span>
+                                        <strong class="text-light ms-2"
+                                                th:text="${'S/ ' + #numbers.formatDecimal(det.precioUnitario * det.cantidad, 1, 2)}"></strong>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Historial de Ventas -->
-            <div class="card">
-                <div class="card-header fw-semibold">Historial de Ventas</div>
-                <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0 align-middle">
-                        <thead>
-                        <tr>
-                            <th>Código</th>
-                            <th>Cliente</th>
-                            <th>Tipo</th>
-                            <th>Pares</th>
-                            <th class="text-end">Total</th>
-                            <th class="text-end">Pagado</th>
-                            <th class="text-end">Saldo</th>
-                            <th class="text-center">Estado Pago</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:if="${#lists.isEmpty(ventas)}">
-                            <td colspan="8" class="text-center text-secondary py-3">Aún no hay ventas registradas.</td>
-                        </tr>
-                        <tr th:each="v : ${ventas}">
-                            <td>
-                                <div class="fw-bold" th:text="${v.codigo}"></div>
-                                <div class="small text-secondary" th:text="${#temporals.format(v.fecha, 'dd/MM/yyyy HH:mm')}"></div>
-                            </td>
-                            <td>
-                                <div class="fw-semibold" th:text="${v.cliente.nombreRazonSocial}"></div>
-                                <div class="small text-secondary" th:if="${v.pedido != null}" th:text="${'Pedido: ' + v.pedido.codigo}"></div>
-                            </td>
-                            <td class="small">
-                                <span th:text="${v.tipoVenta}"></span>
-                                <div class="text-secondary" th:if="${v.fechaVencimiento != null}"
-                                     th:text="${'Vence: ' + #temporals.format(v.fechaVencimiento, 'dd/MM/yyyy')}"></div>
-                            </td>
-                            <td class="small" th:text="${v.totalPares + ' pares'}"></td>
-                            <td class="text-end fw-semibold" th:text="${'S/ ' + #numbers.formatDecimal(v.total, 1, 2)}"></td>
-                            <td class="text-end text-success" th:text="${'S/ ' + #numbers.formatDecimal(v.totalPagado, 1, 2)}"></td>
-                            <td class="text-end fw-bold" th:classappend="${v.saldoPendiente > 0 ? 'text-danger' : ''}"
-                                th:text="${'S/ ' + #numbers.formatDecimal(v.saldoPendiente, 1, 2)}"></td>
-                            <td class="text-center">
-                                <span class="badge"
-                                      th:classappend="${v.estadoCalculado == 'PAGADO' ? 'bg-success bg-opacity-25 text-success' : (v.estadoCalculado == 'VENCIDO' ? 'bg-danger bg-opacity-25 text-danger' : 'bg-warning bg-opacity-25 text-warning')}"
-                                      th:text="${v.estadoCalculado}"></span>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
+                    </div>
                 </div>
             </div>
         </main>
     </div>
 </div>
 
-<script>
+<!-- MODAL: NUEVA VENTA -->
+<div class="modal fade" id="modalNuevaVenta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="background: #16191F; border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-bag-check-fill text-success me-2"></i>
+                    <span th:text="${pedidoOrigen != null ? 'Facturar Pedido ' + pedidoOrigen.codigo : 'Registrar Nueva Venta'}"></span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <form th:action="@{/ventas/crear}" method="post">
+                <input type="hidden" name="idPedido" th:value="${pedidoOrigen != null ? pedidoOrigen.idPedido : ''}">
+
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label class="form-label small">Cliente</label>
+                            <select name="idCliente" class="form-select form-select-sm" required>
+                                <option value="">-- Selecciona un cliente --</option>
+                                <option th:each="c : ${clientes}" th:value="${c.idCliente}"
+                                        th:selected="${pedidoOrigen != null and pedidoOrigen.cliente.idCliente == c.idCliente}"
+                                        th:text="${c.nombreRazonSocial + ' (Créd: S/ ' + c.limiteCredito + ' / ' + c.diasCredito + 'd)'}">
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Tipo de venta</label>
+                            <select name="tipoVenta" id="tipoVenta" class="form-select form-select-sm" onchange="toggleCredito()">
+                                <option value="CONTADO">CONTADO</option>
+                                <option value="CREDITO">CRÉDITO</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Método de pago</label>
+                            <select name="metodoPagoInicial" class="form-select form-select-sm">
+                                <option value="EFECTIVO">Efectivo</option>
+                                <option value="YAPE">Yape</option>
+                                <option value="PLIN">Plin</option>
+                                <option value="TRANSFERENCIA">Transferencia</option>
+                                <option value="TARJETA">Tarjeta</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Referencia / Operación (opc.)</label>
+                            <input type="text" name="referenciaInicial" class="form-control form-control-sm" placeholder="N° Yape o transferencia">
+                        </div>
+                    </div>
+
+                    <!-- Campos solo para CRÉDITO -->
+                    <div id="bloqueCredito" class="row g-3 mb-3 p-3 rounded d-none"
+                         style="background: rgba(13,15,18,0.65); border: 1px solid rgba(245,158,11,0.25);">
+                        <div class="col-md-3">
+                            <label class="form-label small text-warning">Adelanto inicial (S/)</label>
+                            <input type="number" step="0.01" min="0" value="0.00" name="pagoInicial" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Fecha vencimiento (opc.)</label>
+                            <input type="date" name="fechaVencimiento" class="form-control form-control-sm">
+                            <div class="form-text">Vacío = usa días de crédito del cliente.</div>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-center">
+                            <div class="form-check mt-2">
+                                <input class="form-check-input" type="checkbox" name="autorizarExcesoCredito" value="true" id="chkExceso">
+                                <label class="form-check-label small" for="chkExceso">
+                                    Autorizar exceso de límite de crédito (permiso administrativo)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detalle de Zapatillas -->
+                    <div class="table-responsive mb-2">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                            <tr>
+                                <th style="width: 9%">Vista</th>
+                                <th style="width: 44%">Zapatilla (Stock disponible)</th>
+                                <th style="width: 12%">Pares</th>
+                                <th style="width: 16%">Precio Unit. (S/)</th>
+                                <th style="width: 14%" class="text-end">Subtotal</th>
+                                <th style="width: 5%"></th>
+                            </tr>
+                            </thead>
+                            <tbody id="tbodyVenta">
+                            <!-- Precargado desde un Pedido -->
+                            <th:block th:if="${pedidoOrigen != null}">
+                                <tr th:each="dp : ${pedidoOrigen.detalles}" class="fila-detalle">
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2 cel-preview">
+                                            <img th:if="${dp.variante.imagenEfectiva != null}" th:src="${dp.variante.imagenEfectiva}"
+                                                 class="sf-thumb" style="width: 40px; height: 40px;" alt="Zapatilla">
+                                            <span th:if="${dp.variante.imagenEfectiva == null}" class="sf-thumb-placeholder" style="width: 40px; height: 40px;">
+                                                <i class="bi bi-image"></i>
+                                            </span>
+                                            <span class="sf-swatch" th:style="${dp.variante.color.estiloSwatch}"></span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <select name="varianteIds" class="form-select form-select-sm sel-variante" required onchange="actualizarVarianteVenta(this)">
+                                            <option value="" data-precio="0" data-img="" data-swatch="" data-titulo="">-- Selecciona zapatilla --</option>
+                                            <option th:each="inv : ${inventarios}"
+                                                    th:value="${inv.variante.idVariante}"
+                                                    th:selected="${inv.variante.idVariante == dp.variante.idVariante}"
+                                                    th:attr="data-precio=${inv.variante.precioEfectivo},
+                                                             data-img=${inv.variante.imagenEfectiva != null ? inv.variante.imagenEfectiva : ''},
+                                                             data-swatch=${inv.variante.color.estiloSwatch},
+                                                             data-titulo=${inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre}"
+                                                    th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}">
+                                            </option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input type="number" name="cantidades" min="1" th:value="${dp.cantidad}"
+                                               class="form-control form-control-sm inp-cant" required oninput="recalcularTotalVenta()">
+                                    </td>
+                                    <td>
+                                        <input type="number" name="precios" step="0.01" min="0" th:value="${dp.precioUnitario}"
+                                               class="form-control form-control-sm inp-precio" required oninput="recalcularTotalVenta()">
+                                    </td>
+                                    <td class="text-end fw-semibold cel-subtotal">S/ 0.00</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="quitarFilaVenta(this)">×</button>
+                                    </td>
+                                </tr>
+                            </th:block>
+
+                            <!-- Venta directa -->
+                            <tr th:if="${pedidoOrigen == null}" class="fila-detalle">
+                                <td>
+                                    <div class="d-flex align-items-center gap-2 cel-preview">
+                                        <span class="sf-thumb-placeholder" style="width: 40px; height: 40px;"><i class="bi bi-image"></i></span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <select name="varianteIds" class="form-select form-select-sm sel-variante" required onchange="actualizarVarianteVenta(this)">
+                                        <option value="" data-precio="0" data-img="" data-swatch="" data-titulo="">-- Selecciona zapatilla --</option>
+                                        <option th:each="inv : ${inventarios}"
+                                                th:value="${inv.variante.idVariante}"
+                                                th:attr="data-precio=${inv.variante.precioEfectivo},
+                                                         data-img=${inv.variante.imagenEfectiva != null ? inv.variante.imagenEfectiva : ''},
+                                                         data-swatch=${inv.variante.color.estiloSwatch},
+                                                         data-titulo=${inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre}"
+                                                th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}">
+                                        </option>
+                                    </select>
+                                </td>
+                                <td>
+                                    <input type="number" name="cantidades" min="1" value="1"
+                                           class="form-control form-control-sm inp-cant" required oninput="recalcularTotalVenta()">
+                                </td>
+                                <td>
+                                    <input type="number" name="precios" step="0.01" min="0" value="0.00"
+                                           class="form-control form-control-sm inp-precio" required oninput="recalcularTotalVenta()">
+                                </td>
+                                <td class="text-end fw-semibold cel-subtotal">S/ 0.00</td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="quitarFilaVenta(this)">×</button>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <button type="button" class="btn btn-outline-info btn-sm" onclick="agregarFilaVenta()">
+                        <i class="bi bi-plus-circle me-1"></i> Agregar otra zapatilla
+                    </button>
+                </div>
+
+                <div class="modal-footer border-secondary border-opacity-25 d-flex justify-content-between">
+                    <div>
+                        <div class="small text-secondary">Al confirmar se descontará el stock automáticamente.</div>
+                        <div class="fs-5 fw-bold">Total: <span id="totalVenta" class="text-success">S/ 0.00</span></div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success btn-sm px-4">Confirmar Venta</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    let pagoFiltro = 'TODOS';
+    const tienePedidoOrigen = /*[[${pedidoOrigen != null}]]*/ false;
+
+    function contarVentas() {
+        const items = document.querySelectorAll('.item-venta');
+        const c = { TODOS: items.length, PAGADO: 0, PENDIENTE: 0, VENCIDO: 0 };
+        items.forEach(el => {
+            const p = el.getAttribute('data-pago');
+            if (c[p] !== undefined) c[p]++;
+        });
+        Object.keys(c).forEach(k => {
+            const b = document.getElementById('vp-' + k);
+            if (b) b.textContent = c[k];
+        });
+    }
+
+    function seleccionarPago(btn) {
+        document.querySelectorAll('.sf-status-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        pagoFiltro = btn.getAttribute('data-pago');
+        filtrarVentas();
+    }
+
+    function filtrarVentas() {
+        const txt = (document.getElementById('buscarVenta').value || '').trim().toLowerCase();
+        const tipo = document.getElementById('filtroTipoVenta').value;
+        const cli = document.getElementById('filtroClienteVenta').value;
+        const vMin = parseFloat(document.getElementById('ventaMin').value);
+        const vMax = parseFloat(document.getElementById('ventaMax').value);
+        const orden = document.getElementById('ordenVentas').value;
+
+        const cont = document.getElementById('listaTarjetasVentas');
+        const items = Array.from(cont.querySelectorAll('.item-venta'));
+
+        items.sort((a, b) => {
+            const iA = parseInt(a.getAttribute('data-idx') || '0', 10);
+            const iB = parseInt(b.getAttribute('data-idx') || '0', 10);
+            const mA = parseFloat(a.getAttribute('data-monto') || '0');
+            const mB = parseFloat(b.getAttribute('data-monto') || '0');
+            const sA = parseFloat(a.getAttribute('data-saldo') || '0');
+            const sB = parseFloat(b.getAttribute('data-saldo') || '0');
+            if (orden === 'antiguas') return iB - iA;
+            if (orden === 'monto_desc') return mB - mA;
+            if (orden === 'saldo_desc') return sB - sA;
+            return iA - iB;
+        });
+        items.forEach(el => cont.appendChild(el));
+
+        let visibles = 0;
+        items.forEach(el => {
+            const p = el.getAttribute('data-pago');
+            const t = el.getAttribute('data-tipo');
+            const c = el.getAttribute('data-cliente');
+            const m = parseFloat(el.getAttribute('data-monto') || '0');
+
+            const okPago = (pagoFiltro === 'TODOS' || p === pagoFiltro);
+            const okTipo = (!tipo || t === tipo);
+            const okCli = (!cli || c === cli);
+            const okTxt = (!txt || el.textContent.toLowerCase().includes(txt));
+            const okMin = (isNaN(vMin) || m >= vMin);
+            const okMax = (isNaN(vMax) || m <= vMax);
+
+            const show = okPago && okTipo && okCli && okTxt && okMin && okMax;
+            el.style.display = show ? '' : 'none';
+            if (show) visibles++;
+        });
+
+        document.getElementById('cntVentasVisibles').textContent = visibles;
+        const sinRes = document.getElementById('sinResultadosVentas');
+        if (sinRes) sinRes.classList.toggle('d-none', visibles > 0 || items.length === 0);
+    }
+
+    function limpiarFiltrosVentas() {
+        document.getElementById('buscarVenta').value = '';
+        document.getElementById('filtroTipoVenta').value = '';
+        document.getElementById('filtroClienteVenta').value = '';
+        document.getElementById('ventaMin').value = '';
+        document.getElementById('ventaMax').value = '';
+        document.getElementById('ordenVentas').value = 'recientes';
+        const btnTodos = document.querySelector('.sf-status-chip[data-pago="TODOS"]');
+        if (btnTodos) seleccionarPago(btnTodos);
+    }
+
+    // Funciones del Modal Nueva Venta
     function toggleCredito() {
         const esCredito = document.getElementById('tipoVenta').value === 'CREDITO';
         document.getElementById('bloqueCredito').classList.toggle('d-none', !esCredito);
     }
 
-    function actualizarPrecio(selectEl) {
+    function actualizarVarianteVenta(selectEl) {
         const fila = selectEl.closest('tr');
         const opcion = selectEl.options[selectEl.selectedIndex];
         const precio = parseFloat(opcion.getAttribute('data-precio') || '0');
+        const img = opcion.getAttribute('data-img') || '';
+        const swatch = opcion.getAttribute('data-swatch') || '';
+        const titulo = opcion.getAttribute('data-titulo') || '';
+
         fila.querySelector('.inp-precio').value = precio.toFixed(2);
-        recalcularTotal();
+
+        const cont = fila.querySelector('.cel-preview');
+        const fotoHtml = img
+            ? `<img src="${img}" class="sf-thumb" style="width:40px;height:40px;" alt="${titulo.replace(/"/g, '')}">`
+            : `<span class="sf-thumb-placeholder" style="width:40px;height:40px;"><i class="bi bi-image"></i></span>`;
+        const colorHtml = swatch ? `<span class="sf-swatch" style="${swatch}"></span>` : '';
+        cont.innerHTML = fotoHtml + colorHtml;
+
+        recalcularTotalVenta();
     }
 
-    function recalcularTotal() {
+    function recalcularTotalVenta() {
         let total = 0;
         document.querySelectorAll('#tbodyVenta tr').forEach(fila => {
             const cant = parseFloat(fila.querySelector('.inp-cant').value || '0');
@@ -238,25 +577,32 @@
         document.getElementById('totalVenta').textContent = 'S/ ' + total.toFixed(2);
     }
 
-    function agregarFila() {
+    function agregarFilaVenta() {
         const tbody = document.getElementById('tbodyVenta');
         const nueva = tbody.querySelector('tr').cloneNode(true);
         nueva.querySelector('.sel-variante').selectedIndex = 0;
         nueva.querySelector('.inp-cant').value = 1;
         nueva.querySelector('.inp-precio').value = '0.00';
         nueva.querySelector('.cel-subtotal').textContent = 'S/ 0.00';
+        nueva.querySelector('.cel-preview').innerHTML = `<span class="sf-thumb-placeholder" style="width:40px;height:40px;"><i class="bi bi-image"></i></span>`;
         tbody.appendChild(nueva);
     }
 
-    function quitarFila(btn) {
+    function quitarFilaVenta(btn) {
         const tbody = document.getElementById('tbodyVenta');
         if (tbody.querySelectorAll('tr').length > 1) {
             btn.closest('tr').remove();
-            recalcularTotal();
+            recalcularTotalVenta();
         }
     }
 
-    recalcularTotal();
+    document.addEventListener('DOMContentLoaded', () => {
+        contarVentas();
+        recalcularTotalVenta();
+        if (tienePedidoOrigen) {
+            new bootstrap.Modal(document.getElementById('modalNuevaVenta')).show();
+        }
+    });
 </script>
 <div th:replace="~{fragments/layout :: scripts}"></div>
 </body>
