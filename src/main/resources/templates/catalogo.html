@@ -4,203 +4,285 @@
 <body>
 <div class="sf-wrapper">
     <div th:replace="~{fragments/layout :: sidebar('catalogo')}"></div>
+
     <div class="sf-main">
         <header th:replace="~{fragments/layout :: topbar('Catálogo e Inventario')}"></header>
+
         <main class="sf-content">
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
 
-    <h3 class="mb-3">Catálogo e Inventario de Zapatillas</h3>
+            <div class="row g-4 mb-4">
+                <!-- 1. Nuevo Modelo (con foto) -->
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">1. Registrar Modelo</div>
+                        <div class="card-body">
+                            <form th:action="@{/catalogo/modelos}" method="post" enctype="multipart/form-data">
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Código (ej. MOD-001)</label>
+                                    <input type="text" name="codigo" class="form-control form-control-sm" required maxlength="30">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Nombre (ej. Runner X)</label>
+                                    <input type="text" name="nombre" class="form-control form-control-sm" required maxlength="100">
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Precio base (S/)</label>
+                                    <input type="number" step="0.01" min="0" name="precioBase" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Foto del modelo (JPG/PNG/WEBP)</label>
+                                    <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary">Descripción (opcional)</label>
+                                    <input type="text" name="descripcion" class="form-control form-control-sm" maxlength="500">
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Guardar Modelo</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
 
-    <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
-    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+                <!-- 2. Nueva Variante (con foto específica opcional) -->
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">2. Crear Variante (Talla + Color)</div>
+                        <div class="card-body">
+                            <form th:action="@{/catalogo/variantes}" method="post" enctype="multipart/form-data">
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Modelo</label>
+                                    <select name="idModelo" class="form-select form-select-sm" required>
+                                        <option value="">-- Selecciona --</option>
+                                        <option th:each="m : ${modelos}" th:value="${m.idModelo}"
+                                                th:text="${m.codigo + ' - ' + m.nombre + ' (S/ ' + m.precioBase + ')'}"></option>
+                                    </select>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-5">
+                                        <label class="form-label small text-secondary">Talla</label>
+                                        <select name="idTalla" class="form-select form-select-sm" required>
+                                            <option th:each="t : ${tallas}" th:value="${t.idTalla}" th:text="${t.nombre}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-7">
+                                        <label class="form-label small text-secondary">Color / Combinación</label>
+                                        <select name="idColor" class="form-select form-select-sm" required>
+                                            <option th:each="c : ${colores}" th:value="${c.idColor}" th:text="${c.nombre}"></option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Precio especial</label>
+                                        <input type="number" step="0.01" min="0" name="precioVenta" class="form-control form-control-sm" placeholder="Opcional">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Stock mínimo</label>
+                                        <input type="number" min="0" name="stockMinimo" value="5" class="form-control form-control-sm" required>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Foto de este color (opcional)</label>
+                                    <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary">SKU (vacío = automático)</label>
+                                    <input type="text" name="codigoSku" class="form-control form-control-sm" placeholder="Ej. MOD-001-42-BLANEG">
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Crear Variante</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
 
-    <div class="row g-4 mb-4">
-        <!-- 1. Nuevo Modelo -->
-        <div class="col-lg-4">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white fw-semibold">1. Registrar Modelo</div>
-                <div class="card-body">
-                    <form th:action="@{/catalogo/modelos}" method="post">
-                        <div class="mb-2">
-                            <label class="form-label small">Código (ej. MOD-001)</label>
-                            <input type="text" name="codigo" class="form-control form-control-sm" required maxlength="30">
+                <!-- 3. Movimiento de Stock + Nuevo Color Bi/Tricolor -->
+                <div class="col-lg-4 d-flex flex-column gap-3">
+                    <div class="card">
+                        <div class="card-header fw-semibold">3. Entrada / Salida de Pares</div>
+                        <div class="card-body">
+                            <form th:action="@{/catalogo/movimientos}" method="post">
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Variante</label>
+                                    <select name="idVariante" class="form-select form-select-sm" required>
+                                        <option value="">-- Selecciona --</option>
+                                        <option th:each="inv : ${inventarios}" th:value="${inv.variante.idVariante}"
+                                                th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}"></option>
+                                    </select>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-7">
+                                        <select name="tipoMovimiento" class="form-select form-select-sm" required>
+                                            <option value="ENTRADA_PRODUCCION">Entrada (Producción)</option>
+                                            <option value="ENTRADA_AJUSTE">Entrada (Ajuste/Inicial)</option>
+                                            <option value="SALIDA_AJUSTE">Salida (Ajuste/Merma)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-5">
+                                        <input type="number" min="1" name="cantidad" class="form-control form-control-sm" placeholder="Pares" required>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Motivo (opcional)">
+                                </div>
+                                <button type="submit" class="btn btn-success btn-sm w-100">Registrar Movimiento</button>
+                            </form>
                         </div>
-                        <div class="mb-2">
-                            <label class="form-label small">Nombre (ej. Runner X)</label>
-                            <input type="text" name="nombre" class="form-control form-control-sm" required maxlength="100">
+                    </div>
+
+                    <!-- Crear Color Uni / Bi / Tricolor -->
+                    <div class="card">
+                        <div class="card-header fw-semibold">4. Nuevo Color (1, 2 o 3 tonos)</div>
+                        <div class="card-body">
+                            <form th:action="@{/catalogo/colores}" method="post">
+                                <div class="row g-2 mb-2">
+                                    <div class="col-7">
+                                        <input type="text" name="nombre" class="form-control form-control-sm" placeholder="Ej. Blanco / Negro / Rojo" required maxlength="50">
+                                    </div>
+                                    <div class="col-5">
+                                        <select name="cantidadTonos" id="cantidadTonos" class="form-select form-select-sm" onchange="actualizarPickers()">
+                                            <option value="1">1 color</option>
+                                            <option value="2">Bicolor (2)</option>
+                                            <option value="3">Tricolor (3)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <input type="color" name="hex1" id="hex1" value="#FFFFFF" class="form-control form-control-color form-control-sm" oninput="actualizarPreviewColor()">
+                                    <input type="color" name="hex2" id="hex2" value="#000000" class="form-control form-control-color form-control-sm d-none" oninput="actualizarPreviewColor()">
+                                    <input type="color" name="hex3" id="hex3" value="#DC2626" class="form-control form-control-color form-control-sm d-none" oninput="actualizarPreviewColor()">
+                                    <span class="small text-secondary ms-1">Vista:</span>
+                                    <span id="previewSwatch" class="sf-swatch" style="width: 24px; height: 24px; background: #FFFFFF;"></span>
+                                </div>
+                                <button type="submit" class="btn btn-outline-info btn-sm w-100">Guardar Color</button>
+                            </form>
                         </div>
-                        <div class="mb-2">
-                            <label class="form-label small">Precio base (S/)</label>
-                            <input type="number" step="0.01" min="0" name="precioBase" class="form-control form-control-sm" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small">Descripción (opcional)</label>
-                            <input type="text" name="descripcion" class="form-control form-control-sm" maxlength="500">
-                        </div>
-                        <button type="submit" class="btn btn-dark btn-sm w-100">Guardar Modelo</button>
-                    </form>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- 2. Nueva Variante -->
-        <div class="col-lg-4">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white fw-semibold">2. Crear Variante (Modelo + Talla + Color)</div>
-                <div class="card-body">
-                    <form th:action="@{/catalogo/variantes}" method="post">
-                        <div class="mb-2">
-                            <label class="form-label small">Modelo</label>
-                            <select name="idModelo" class="form-select form-select-sm" required>
-                                <option value="">-- Selecciona --</option>
-                                <option th:each="m : ${modelos}" th:value="${m.idModelo}"
-                                        th:text="${m.codigo + ' - ' + m.nombre + ' (S/ ' + m.precioBase + ')'}"></option>
-                            </select>
-                        </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col-6">
-                                <label class="form-label small">Talla</label>
-                                <select name="idTalla" class="form-select form-select-sm" required>
-                                    <option th:each="t : ${tallas}" th:value="${t.idTalla}" th:text="${t.nombre}"></option>
-                                </select>
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label small">Color</label>
-                                <select name="idColor" class="form-select form-select-sm" required>
-                                    <option th:each="c : ${colores}" th:value="${c.idColor}" th:text="${c.nombre}"></option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col-6">
-                                <label class="form-label small">Precio especial (opc.)</label>
-                                <input type="number" step="0.01" min="0" name="precioVenta" class="form-control form-control-sm" placeholder="Usa precio base">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label small">Stock mínimo</label>
-                                <input type="number" min="0" name="stockMinimo" value="5" class="form-control form-control-sm" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small">SKU (déjalo vacío para generar)</label>
-                            <input type="text" name="codigoSku" class="form-control form-control-sm" placeholder="Ej. MOD-001-42-NEG">
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-sm w-100">Crear Variante</button>
-                    </form>
+            <!-- Tabla de Stock Actual con Fotos y Swatches -->
+            <div class="card mb-4">
+                <div class="card-header fw-semibold">Stock Disponible por Variante</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead>
+                        <tr>
+                            <th>Foto</th>
+                            <th>SKU</th>
+                            <th>Modelo</th>
+                            <th>Talla</th>
+                            <th>Color</th>
+                            <th class="text-end">Precio (S/)</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-center">Estado</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(inventarios)}">
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <img th:if="${inv.variante.imagenEfectiva != null}"
+                                         th:src="${inv.variante.imagenEfectiva}"
+                                         th:attr="data-titulo=${inv.variante.modelo.nombre + ' - ' + inv.variante.color.nombre}"
+                                         onclick="verFotoZapatilla(this.src, this.getAttribute('data-titulo'))"
+                                         class="sf-thumb" alt="Zapatilla">
+                                    <span th:if="${inv.variante.imagenEfectiva == null}" class="sf-thumb-placeholder">
+                                        <i class="bi bi-image"></i>
+                                    </span>
+
+                                    <form th:action="@{/catalogo/variantes/{id}/imagen(id=${inv.variante.idVariante})}"
+                                          method="post" enctype="multipart/form-data">
+                                        <label class="btn btn-outline-secondary btn-sm py-0 px-1" title="Subir foto desde tu dispositivo" style="cursor:pointer;">
+                                            <i class="bi bi-upload"></i>
+                                            <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"
+                                                   class="d-none" onchange="this.form.submit()">
+                                        </label>
+                                    </form>
+                                </div>
+                            </td>
+                            <td class="fw-semibold" th:text="${inv.variante.codigoSku}"></td>
+                            <td th:text="${inv.variante.modelo.nombre}"></td>
+                            <td th:text="${inv.variante.talla.nombre}"></td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="sf-swatch" th:style="${inv.variante.color.estiloSwatch}"></span>
+                                    <span th:text="${inv.variante.color.nombre}"></span>
+                                </div>
+                            </td>
+                            <td class="text-end" th:text="${#numbers.formatDecimal(inv.variante.precioEfectivo, 1, 2)}"></td>
+                            <td class="text-center fw-bold" th:text="${inv.stockActual}"></td>
+                            <td class="text-center">
+                                <span th:if="${inv.stockActual <= inv.stockMinimo}" class="badge bg-danger bg-opacity-25 text-danger">Stock bajo</span>
+                                <span th:unless="${inv.stockActual <= inv.stockMinimo}" class="badge bg-success bg-opacity-25 text-success">OK</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-        </div>
 
-        <!-- 3. Movimiento de Stock -->
-        <div class="col-lg-4">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white fw-semibold">3. Entrada / Salida de Pares</div>
-                <div class="card-body">
-                    <form th:action="@{/catalogo/movimientos}" method="post">
-                        <div class="mb-2">
-                            <label class="form-label small">Variante</label>
-                            <select name="idVariante" class="form-select form-select-sm" required>
-                                <option value="">-- Selecciona --</option>
-                                <option th:each="inv : ${inventarios}" th:value="${inv.variante.idVariante}"
-                                        th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}"></option>
-                            </select>
-                        </div>
-                        <div class="row g-2 mb-2">
-                            <div class="col-7">
-                                <label class="form-label small">Tipo</label>
-                                <select name="tipoMovimiento" class="form-select form-select-sm" required>
-                                    <option value="ENTRADA_PRODUCCION">Entrada (Producción)</option>
-                                    <option value="ENTRADA_AJUSTE">Entrada (Ajuste/Inicial)</option>
-                                    <option value="SALIDA_AJUSTE">Salida (Ajuste/Merma)</option>
-                                </select>
-                            </div>
-                            <div class="col-5">
-                                <label class="form-label small">Pares</label>
-                                <input type="number" min="1" name="cantidad" class="form-control form-control-sm" required>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small">Motivo</label>
-                            <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Ej. Inventario inicial o lote terminado">
-                        </div>
-                        <button type="submit" class="btn btn-success btn-sm w-100">Registrar Movimiento</button>
-                    </form>
+            <!-- Historial de Movimientos -->
+            <div class="card">
+                <div class="card-header fw-semibold">Últimos Movimientos de Inventario</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>SKU</th>
+                            <th>Tipo</th>
+                            <th class="text-center">Cant.</th>
+                            <th class="text-center">Ant. → Nuevo</th>
+                            <th>Motivo</th>
+                            <th>Usuario</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(movimientos)}">
+                            <td colspan="7" class="text-center text-secondary py-3">Sin movimientos registrados todavía.</td>
+                        </tr>
+                        <tr th:each="mov : ${movimientos}">
+                            <td class="small" th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                            <td class="fw-semibold" th:text="${mov.variante.codigoSku}"></td>
+                            <td class="small" th:text="${mov.tipoMovimiento}"></td>
+                            <td class="text-center fw-bold" th:text="${mov.cantidad}"></td>
+                            <td class="text-center" th:text="${mov.stockAnterior + ' → ' + mov.stockNuevo}"></td>
+                            <td class="small" th:text="${mov.motivo}"></td>
+                            <td class="small" th:text="${mov.usuario.nombreUsuario}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-        </div>
-    </div>
-
-    <!-- Tabla de Stock Actual -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white fw-semibold">Stock Disponible por Variante</div>
-        <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0 align-middle">
-                <thead class="table-light">
-                <tr>
-                    <th>SKU</th>
-                    <th>Modelo</th>
-                    <th>Talla</th>
-                    <th>Color</th>
-                    <th class="text-end">Precio (S/)</th>
-                    <th class="text-center">Stock</th>
-                    <th class="text-center">Mínimo</th>
-                    <th class="text-center">Estado</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:if="${#lists.isEmpty(inventarios)}">
-                    <td colspan="8" class="text-center text-muted py-3">Aún no hay variantes registradas. Crea un modelo y luego una variante.</td>
-                </tr>
-                <tr th:each="inv : ${inventarios}">
-                    <td class="fw-semibold" th:text="${inv.variante.codigoSku}"></td>
-                    <td th:text="${inv.variante.modelo.nombre}"></td>
-                    <td th:text="${inv.variante.talla.nombre}"></td>
-                    <td th:text="${inv.variante.color.nombre}"></td>
-                    <td class="text-end" th:text="${#numbers.formatDecimal(inv.variante.precioEfectivo, 1, 2)}"></td>
-                    <td class="text-center fw-bold" th:text="${inv.stockActual}"></td>
-                    <td class="text-center" th:text="${inv.stockMinimo}"></td>
-                    <td class="text-center">
-                        <span th:if="${inv.stockActual <= inv.stockMinimo}" class="badge bg-danger">Stock bajo</span>
-                        <span th:unless="${inv.stockActual <= inv.stockMinimo}" class="badge bg-success">OK</span>
-                    </td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- Historial de Movimientos -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-white fw-semibold">Últimos Movimientos de Inventario</div>
-        <div class="table-responsive">
-            <table class="table table-sm mb-0 align-middle">
-                <thead class="table-light">
-                <tr>
-                    <th>Fecha</th>
-                    <th>SKU</th>
-                    <th>Tipo</th>
-                    <th class="text-center">Cant.</th>
-                    <th class="text-center">Ant. → Nuevo</th>
-                    <th>Motivo</th>
-                    <th>Usuario</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:if="${#lists.isEmpty(movimientos)}">
-                    <td colspan="7" class="text-center text-muted py-3">Sin movimientos registrados todavía.</td>
-                </tr>
-                <tr th:each="mov : ${movimientos}">
-                    <td class="small" th:text="${#temporals.format(mov.fecha, 'dd/MM/yyyy HH:mm')}"></td>
-                    <td class="fw-semibold" th:text="${mov.variante.codigoSku}"></td>
-                    <td class="small" th:text="${mov.tipoMovimiento}"></td>
-                    <td class="text-center fw-bold" th:text="${mov.cantidad}"></td>
-                    <td class="text-center" th:text="${mov.stockAnterior + ' → ' + mov.stockNuevo}"></td>
-                    <td class="small" th:text="${mov.motivo}"></td>
-                    <td class="small" th:text="${mov.usuario.nombreUsuario}"></td>
-                </tr>
-                </tbody>
-            </table>
-       </main>
+        </main>
     </div>
 </div>
+
+<script>
+    function actualizarPickers() {
+        const tonos = parseInt(document.getElementById('cantidadTonos').value, 10);
+        document.getElementById('hex2').classList.toggle('d-none', tonos < 2);
+        document.getElementById('hex3').classList.toggle('d-none', tonos < 3);
+        actualizarPreviewColor();
+    }
+
+    function actualizarPreviewColor() {
+        const tonos = parseInt(document.getElementById('cantidadTonos').value, 10);
+        const h1 = document.getElementById('hex1').value;
+        const h2 = document.getElementById('hex2').value;
+        const h3 = document.getElementById('hex3').value;
+        const swatch = document.getElementById('previewSwatch');
+        if (tonos === 1) {
+            swatch.style.background = h1;
+        } else if (tonos === 2) {
+            swatch.style.background = `linear-gradient(135deg, ${h1} 50%, ${h2} 50%)`;
+        } else {
+            swatch.style.background = `conic-gradient(${h1} 0deg 120deg, ${h2} 120deg 240deg, ${h3} 240deg 360deg)`;
+        }
+    }
+</script>
 <div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
 </html>

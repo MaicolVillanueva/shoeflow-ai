@@ -17,34 +17,87 @@
         <a th:href="@{/dashboard}" class="sf-brand">
             <div class="sf-brand-icon"><i class="bi bi-lightning-charge-fill text-white"></i></div>
             <div>
-                <div class="fw-bold fs-6 lh-1">ShoeFlow AI</div>
-                <small class="text-secondary" style="font-size: 0.72rem;">Gestión de Taller</small>
+                <div class="fw-bold fs-5 lh-1">ShoeFlow <span class="sf-brand-ai">AI</span></div>
+                <small class="text-secondary" style="font-size: 0.72rem;">Taller de Calzado</small>
             </div>
         </a>
 
         <nav class="sf-nav">
-            <div class="sf-nav-label">Principal</div>
             <a th:href="@{/dashboard}" class="sf-nav-link" th:classappend="${activo == 'dashboard' ? 'active' : ''}">
-                <i class="bi bi-grid-1x2-fill"></i><span>Inicio</span>
+                <span class="sf-nav-left"><i class="bi bi-house-door"></i><span>Inicio</span></span>
             </a>
-
-            <div class="sf-nav-label">Comercial</div>
             <a th:href="@{/catalogo}" class="sf-nav-link" th:classappend="${activo == 'catalogo' ? 'active' : ''}">
-                <i class="bi bi-box-seam-fill"></i><span>Catálogo y Stock</span>
+                <span class="sf-nav-left"><i class="bi bi-grid"></i><span>Catálogo y Stock</span></span>
             </a>
             <a th:href="@{/clientes}" class="sf-nav-link" th:classappend="${activo == 'clientes' ? 'active' : ''}">
-                <i class="bi bi-people-fill"></i><span>Clientes</span>
+                <span class="sf-nav-left"><i class="bi bi-people"></i><span>Clientes</span></span>
             </a>
             <a th:href="@{/pedidos}" class="sf-nav-link" th:classappend="${activo == 'pedidos' ? 'active' : ''}">
-                <i class="bi bi-clipboard2-check-fill"></i><span>Pedidos</span>
+                <span class="sf-nav-left"><i class="bi bi-clipboard-check"></i><span>Pedidos</span></span>
+                <span th:if="${badgePedidos != null and badgePedidos > 0}" class="sf-nav-badge-new" th:text="${badgePedidos}"></span>
             </a>
             <a th:href="@{/ventas}" class="sf-nav-link" th:classappend="${activo == 'ventas' ? 'active' : ''}">
-                <i class="bi bi-cart-check-fill"></i><span>Ventas</span>
+                <span class="sf-nav-left"><i class="bi bi-bag-check"></i><span>Ventas</span></span>
             </a>
             <a th:href="@{/cobranzas}" class="sf-nav-link" th:classappend="${activo == 'cobranzas' ? 'active' : ''}">
-                <i class="bi bi-cash-coin"></i><span>Cobranzas</span>
+                <span class="sf-nav-left"><i class="bi bi-wallet2"></i><span>Cobranzas</span></span>
+                <span th:if="${badgeDeudas != null and badgeDeudas > 0}" class="sf-nav-badge-debt">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i><span th:text="${badgeDeudas}"></span>
+                </span>
+            </a>
+            <a th:href="@{/trabajadores}" class="sf-nav-link" th:classappend="${activo == 'trabajadores' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-person-badge"></i><span>Trabajadores</span></span>
+            </a>
+            <a th:href="@{/pagos-trabajadores}" class="sf-nav-link" th:classappend="${activo == 'pagos_trabajadores' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-cash-stack"></i><span>Destajo y Pagos</span></span>
+            </a>
+            <a th:href="@{/materiales}" class="sf-nav-link" th:classappend="${activo == 'materiales' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-layers"></i><span>Materiales</span></span>
+            </a>
+            <a th:href="@{/compras}" class="sf-nav-link" th:classappend="${activo == 'compras' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-cart-plus"></i><span>Compras</span></span>
+            </a>
+            <a th:href="@{/fichas}" class="sf-nav-link" th:classappend="${activo == 'fichas' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-file-earmark-ruled"></i><span>Fichas Técnicas</span></span>
+            </a>
+            <a th:href="@{/produccion}" class="sf-nav-link" th:classappend="${activo == 'produccion' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-gear-wide-connected"></i><span>Producción</span></span>
+            </a>
+            <a th:href="@{/metas}" class="sf-nav-link" th:classappend="${activo == 'metas' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-bullseye"></i><span>Metas</span></span>
+            </a>
+            <a th:href="@{/reportes}" class="sf-nav-link" th:classappend="${activo == 'reportes' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-bar-chart-line"></i><span>Reportes</span></span>
+            </a>
+            <a th:href="@{/asistente}" class="sf-nav-link" th:classappend="${activo == 'asistente' ? 'active' : ''}">
+                <span class="sf-nav-left"><i class="bi bi-robot"></i><span>Asistente AI</span></span>
             </a>
         </nav>
+
+        <!-- Bloque productivo: resumen rápido y acceso directo -->
+        <div class="sf-sidebar-card text-start">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-semibold text-light">Resumen rápido</span>
+                <i class="bi bi-activity text-info"></i>
+            </div>
+            <div class="row g-2 mb-3 text-center">
+                <div class="col-6">
+                    <a th:href="@{/pedidos}" class="d-block p-2 rounded text-decoration-none bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+                        <div class="fw-bold fs-6 text-info" th:text="${badgePedidos != null ? badgePedidos : 0}">0</div>
+                        <div class="text-secondary" style="font-size: 0.68rem;">Pedidos</div>
+                    </a>
+                </div>
+                <div class="col-6">
+                    <a th:href="@{/cobranzas}" class="d-block p-2 rounded text-decoration-none bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+                        <div class="fw-bold fs-6 text-warning" th:text="${badgeDeudas != null ? badgeDeudas : 0}">0</div>
+                        <div class="text-secondary" style="font-size: 0.68rem;">Por cobrar</div>
+                    </a>
+                </div>
+            </div>
+            <a th:href="@{/ventas}" class="btn btn-success btn-sm w-100 d-flex align-items-center justify-content-center gap-1">
+                <i class="bi bi-plus-circle"></i> Nueva Venta
+            </a>
+        </div>
 
         <div class="sf-sidebar-footer">
             <form th:action="@{/logout}" method="post">
@@ -63,14 +116,42 @@
         </button>
         <h5 class="mb-0 fw-bold" th:text="${titulo}">Panel</h5>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">
-            <i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i> Taller Online
-        </span>
+
+    <div class="d-flex align-items-center gap-3">
+        <div class="sf-search-box">
+            <i class="bi bi-search"></i>
+            <input type="text" id="sfFiltroTabla" placeholder="Filtrar en esta pantalla...">
+        </div>
+
+        <div class="sf-user-pill">
+            <div class="sf-avatar"
+                 th:text="${usuarioActual != null and !#strings.isEmpty(usuarioActual) ? #strings.toUpperCase(#strings.substring(usuarioActual, 0, 1)) : 'A'}">A</div>
+            <div class="lh-1 pe-1">
+                <div class="small fw-semibold" th:text="${usuarioActual != null ? usuarioActual : 'admin'}">admin</div>
+                <div class="text-success" style="font-size: 0.68rem;">
+                    <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>Taller Online
+                </div>
+            </div>
+        </div>
     </div>
 </header>
 
+<!-- Modal global para agrandar fotos de zapatillas al hacer clic -->
 <div th:fragment="scripts">
+    <div class="modal fade" id="sfModalImagen" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark border-secondary">
+                <div class="modal-header border-secondary py-2">
+                    <h6 class="modal-title" id="sfModalImagenTitulo">Vista de zapatilla</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center p-2">
+                    <img id="sfModalImagenSrc" src="" alt="Zapatilla" class="img-fluid rounded" style="max-height: 70vh;">
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script th:src="@{/js/shoeflow.js}"></script>
 </div>

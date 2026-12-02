@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Producción y Calidad')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('produccion')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Producción Parcial, Lotes y Control de Calidad')}"></header>
+
+        <main class="sf-content">
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+            <!-- KPIs -->
+            <div class="row g-3 mb-4 sf-stagger">
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Órdenes activas</div>
+                            <div class="fs-4 fw-bold text-info" th:text="${ordenesActivas}">0</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Lotes en taller</div>
+                            <div class="fs-4 fw-bold text-primary" th:text="${lotesEnProceso}">0</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Por revisar en Calidad</div>
+                            <div class="fs-4 fw-bold text-warning" th:text="${lotesEnCalidad}">0</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Calidad aprobada</div>
+                            <div class="fs-4 fw-bold text-success" th:text="${tasaAprobacion + '%'}">100%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestañas -->
+            <ul class="nav nav-pills mb-4 gap-2">
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${tabActiva == 'ordenes' ? 'active' : 'bg-dark text-secondary'}"
+                       th:href="@{/produccion(tab='ordenes')}">
+                        <i class="bi bi-gear-wide-connected me-1"></i> 1. Órdenes y Producción Parcial
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${tabActiva == 'lotes' ? 'active' : 'bg-dark text-secondary'}"
+                       th:href="@{/produccion(tab='lotes')}">
+                        <i class="bi bi-diagram-3 me-1"></i> 2. Lotes y Etapas
+                        <span th:if="${lotesEnProceso > 0}" class="badge bg-info text-dark ms-1" th:text="${lotesEnProceso}"></span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${tabActiva == 'calidad' ? 'active' : 'bg-dark text-secondary'}"
+                       th:href="@{/produccion(tab='calidad')}">
+                        <i class="bi bi-patch-check me-1"></i> 3. Control de Calidad
+                        <span th:if="${lotesEnCalidad > 0}" class="badge bg-warning text-dark ms-1" th:text="${lotesEnCalidad}"></span>
+                    </a>
+                </li>
+            </ul>
+
+            <!-- PESTAÑA 1: ÓRDENES DE PRODUCCIÓN Y CREACIÓN DE LOTES PARCIALES -->
+            <div th:if="${tabActiva == 'ordenes'}">
+                <div class="row g-4 mb-4">
+                    <!-- Crear desde Pedido -->
+                    <div class="col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header fw-semibold">Crear Orden desde Pedido de Cliente</div>
+                            <div class="card-body">
+                                <form th:action="@{/produccion/ordenes/desde-pedido}" method="post">
+                                    <div class="mb-2">
+                                        <label class="form-label small text-secondary">Pedido pendiente / confirmado</label>
+                                        <select name="idPedido" class="form-select form-select-sm" required>
+                                            <option value="">-- Selecciona un pedido --</option>
+                                            <option th:each="p : ${pedidosFabricables}" th:value="${p.idPedido}"
+                                                    th:text="${p.codigo + ' | ' + p.cliente.nombreRazonSocial + ' (' + p.totalPares + ' pares - ' + p.estado + ')'}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small text-secondary">Observación (opcional)</label>
+                                        <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Ej. Prioridad entrega viernes">
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm w-100">Generar Orden desde Pedido</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Crear Manual para Stock -->
+                    <div class="col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header fw-semibold">Crear Orden Manual (Para Stock Propio)</div>
+                            <div class="card-body">
+                                <form th:action="@{/produccion/ordenes/manual}" method="post">
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-8">
+                                            <label class="form-label small text-secondary">Zapatilla (Variante)</label>
+                                            <select name="idVariante" class="form-select form-select-sm" required>
+                                                <option value="">-- Selecciona --</option>
+                                                <option th:each="inv : ${inventarios}" th:value="${inv.variante.idVariante}"
+                                                        th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre}"></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-4">
+                                            <label class="form-label small text-secondary">Pares</label>
+                                            <input type="number" min="1" name="cantidad" value="24" class="form-control form-control-sm" required>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small text-secondary">Observación (opcional)</label>
+                                        <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Ej. Reposición de tallas rápidas">
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-sm w-100">Crear Orden para Stock</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lista de Órdenes de Producción -->
+                <div th:if="${#lists.isEmpty(ordenes)}" class="card">
+                    <div class="card-body text-center text-secondary py-4">
+                        Aún no hay órdenes de producción. Crea una desde un pedido o manualmente arriba.
+                    </div>
+                </div>
+
+                <div th:each="op : ${ordenes}" class="card mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <span class="fw-bold fs-6 me-2" th:text="${op.codigo}"></span>
+                            <span class="badge me-2"
+                                  th:classappend="${op.estado == 'COMPLETADA' ? 'bg-success bg-opacity-25 text-success' : (op.estado == 'EN_PRODUCCION' ? 'bg-info bg-opacity-25 text-info' : 'bg-warning bg-opacity-25 text-warning')}"
+                                  th:text="${op.estadoLegible}"></span>
+                            <span th:if="${op.pedido != null}" class="small text-info"
+                                  th:text="${'Pedido: ' + op.pedido.codigo + ' (' + op.pedido.cliente.nombreRazonSocial + ')'}"></span>
+                            <span th:if="${op.pedido == null}" class="small text-secondary">Orden para stock propio</span>
+                        </div>
+                        <div class="small text-secondary" th:text="${#temporals.format(op.fechaCreacion, 'dd/MM/yyyy HH:mm')}"></div>
+                    </div>
+
+                    <div class="card-body">
+                        <div th:each="det : ${op.detalles}"
+                             th:with="maxHoy=${maxProducible[det.idDetalleOp] != null ? maxProducible[det.idDetalleOp] : 0},
+                                      limitante=${materialLimitante[det.idDetalleOp]}"
+                             class="p-3 rounded mb-3 bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="sf-swatch" th:style="${det.variante.color.estiloSwatch}"></span>
+                                    <div>
+                                        <div class="fw-bold"
+                                             th:text="${det.variante.modelo.nombre + ' T' + det.variante.talla.nombre + ' ' + det.variante.color.nombre + ' (' + det.variante.codigoSku + ')'}"></div>
+                                        <div class="small text-secondary" th:text="${'Ficha técnica v' + det.ficha.version}"></div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex gap-3 text-center small">
+                                    <div>
+                                        <div class="text-secondary">Solicitado</div>
+                                        <div class="fw-bold fs-6" th:text="${det.cantidadSolicitada}"></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-secondary">En taller</div>
+                                        <div class="fw-bold fs-6 text-info" th:text="${det.paresEnProceso}"></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-secondary">Aprobados</div>
+                                        <div class="fw-bold fs-6 text-success" th:text="${det.cantidadProducida}"></div>
+                                    </div>
+                                    <div>
+                                        <div class="text-secondary">Sin lote</div>
+                                        <div class="fw-bold fs-6" th:classappend="${det.paresSinLote > 0 ? 'text-warning' : 'text-secondary'}"
+                                             th:text="${det.paresSinLote}"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Validación de materiales y botón para lanzar lote (total o parcial) -->
+                            <div th:if="${det.paresSinLote > 0}">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <div class="small">
+                                        Con tu almacén actual puedes fabricar hasta
+                                        <strong class="text-info" th:text="${maxHoy + ' pares'}"></strong>
+                                        de los <strong th:text="${det.paresSinLote}"></strong> pendientes por programar.
+                                        <span th:if="${limitante != null}" class="text-warning">
+                                            (Material limitante: <strong th:text="${limitante}"></strong>)
+                                        </span>
+                                    </div>
+                                    <form th:action="@{/produccion/detalles/{id}/recalcular(id=${det.idDetalleOp})}" method="post">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm py-0">
+                                            <i class="bi bi-arrow-clockwise me-1"></i> Recalcular stock
+                                        </button>
+                                    </form>
+                                </div>
+
+                                <!-- Tabla de requerimientos -->
+                                <div class="table-responsive mb-3" th:if="${!#lists.isEmpty(det.requerimientos)}">
+                                    <table class="table table-sm mb-0 align-middle">
+                                        <thead>
+                                        <tr>
+                                            <th>Material requerido</th>
+                                            <th class="text-end">Necesario</th>
+                                            <th class="text-end">Disponible</th>
+                                            <th class="text-end">Faltante</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        <tr th:each="req : ${det.requerimientos}">
+                                            <td class="small fw-semibold" th:text="${req.material.nombre + ' (' + req.material.unidad.abreviatura + ')'}"></td>
+                                            <td class="text-end small" th:text="${#numbers.formatDecimal(req.cantidadRequerida, 1, 2)}"></td>
+                                            <td class="text-end small" th:text="${#numbers.formatDecimal(req.cantidadDisponible, 1, 2)}"></td>
+                                            <td class="text-end small fw-bold"
+                                                th:classappend="${req.suficiente ? 'text-success' : 'text-danger'}"
+                                                th:text="${req.suficiente ? 'OK' : #numbers.formatDecimal(req.cantidadFaltante, 1, 2) + ' ' + req.material.unidad.abreviatura}"></td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- Formulario para lanzar lote total o parcial -->
+                                <div th:if="${maxHoy > 0}">
+                                    <form th:action="@{/produccion/lotes/crear}" method="post" class="row g-2 align-items-end">
+                                        <input type="hidden" name="idDetalleOp" th:value="${det.idDetalleOp}">
+                                        <div class="col-sm-3">
+                                            <label class="form-label small text-secondary mb-1">Pares para este lote</label>
+                                            <input type="number" min="1" th:max="${maxHoy}" th:value="${maxHoy}"
+                                                   name="cantidadLote" class="form-control form-control-sm" required>
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label small text-secondary mb-1">Nota del lote (opcional)</label>
+                                            <input type="text" name="observacion" class="form-control form-control-sm"
+                                                   placeholder="Ej. Lote parcial 1, saldo cuando lleguen suelas">
+                                        </div>
+                                        <div class="col-sm-3">
+                                            <button type="submit" class="btn btn-success btn-sm w-100">
+                                                <i class="bi bi-play-fill me-1"></i> Lanzar Lote
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+
+                                <div th:if="${maxHoy == 0}" class="alert alert-warning py-2 small mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <span>No hay stock suficiente para lanzar ni 1 par. Compra el material faltante y luego recalcula.</span>
+                                    <a th:href="@{/compras}" class="btn btn-outline-warning btn-sm py-0">Ir a Compras</a>
+                                </div>
+                            </div>
+
+                            <div th:if="${det.paresSinLote == 0 and det.cantidadPendiente == 0}" class="text-success small fw-semibold">
+                                <i class="bi bi-check-circle-fill me-1"></i> Línea completada al 100%.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 2: LOTES Y AVANCE DE ETAPAS -->
+            <div th:if="${tabActiva == 'lotes'}">
+                <div class="card">
+                    <div class="card-header fw-semibold">Lotes en Fabricación (Corte → Costura → Armado → Pegado → Acabado → Calidad)</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0 align-middle">
+                            <thead>
+                            <tr>
+                                <th>Lote / Orden</th>
+                                <th>Zapatilla</th>
+                                <th class="text-center">Pares</th>
+                                <th style="min-width: 200px;">Etapa Actual y Progreso</th>
+                                <th>Historial de Etapas</th>
+                                <th>Acción</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${#lists.isEmpty(lotes)}">
+                                <td colspan="6" class="text-center text-secondary py-4">Aún no hay lotes lanzados. Lanza uno desde la pestaña Órdenes.</td>
+                            </tr>
+                            <tr th:each="l : ${lotes}">
+                                <td>
+                                    <div class="fw-bold" th:text="${l.codigo}"></div>
+                                    <div class="small text-secondary" th:text="${l.detalleOp.ordenProduccion.codigo}"></div>
+                                </td>
+                                <td class="small">
+                                    <div class="fw-semibold" th:text="${l.detalleOp.variante.modelo.nombre + ' T' + l.detalleOp.variante.talla.nombre}"></div>
+                                    <div class="text-secondary" th:text="${l.detalleOp.variante.color.nombre}"></div>
+                                </td>
+                                <td class="text-center">
+                                    <div class="fw-bold" th:text="${l.cantidadProgramada}"></div>
+                                    <div class="small text-success" th:if="${l.estado == 'TERMINADO'}"
+                                         th:text="${l.cantidadTerminada + ' aprob.'}"></div>
+                                </td>
+                                <td>
+                                    <div class="d-flex justify-content-between small mb-1">
+                                        <span class="fw-semibold text-info" th:text="${l.nombreEtapaActual}"></span>
+                                        <span class="text-secondary" th:text="${l.porcentajeAvance + '%'}"></span>
+                                    </div>
+                                    <div class="progress" style="height: 6px;">
+                                        <div class="progress-bar"
+                                             th:classappend="${l.estado == 'TERMINADO' ? 'bg-success' : (l.estado == 'CONTROL_CALIDAD' ? 'bg-warning' : 'bg-info')}"
+                                             th:style="${'width: ' + l.porcentajeAvance + '%'}"></div>
+                                    </div>
+                                </td>
+                                <td class="small">
+                                    <td class="small">
+                                    <div th:each="et : ${l.etapas}" class="text-secondary">
+                                        <i class="bi" th:classappend="${et.estado == 'TERMINADO' ? 'bi-check-circle-fill text-success' : 'bi-arrow-right-circle text-info'}"></i>
+                                        <span th:text="${#strings.replace(et.etapa.nombre, '_', ' ')}"></span>
+                                        <span class="opacity-75" th:text="${' (' + #temporals.format(et.fechaInicio, 'dd/MM HH:mm') + ')'}"></span>
+                                    </div>
+                                </td>
+                                </td>
+                                <td style="min-width: 210px;">
+                                    <form th:if="${l.puedeAvanzarEtapa}"
+                                          th:action="@{/produccion/lotes/{id}/avanzar(id=${l.idLote})}" method="post" class="d-flex gap-1">
+                                        <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Nota opc.">
+                                        <button type="submit" class="btn btn-primary btn-sm text-nowrap">Avanzar →</button>
+                                    </form>
+                                    <a th:if="${l.listoParaCalidad}" th:href="@{/produccion(tab='calidad')}"
+                                       class="btn btn-warning btn-sm w-100">
+                                        <i class="bi bi-patch-check me-1"></i> Ir a Calidad
+                                    </a>
+                                    <span th:if="${l.estado == 'TERMINADO'}" class="badge bg-success bg-opacity-25 text-success">
+                                        Terminado e ingresado a stock
+                                    </span>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 3: CONTROL DE CALIDAD -->
+            <div th:if="${tabActiva == 'calidad'}">
+                <!-- Lotes esperando inspección -->
+                <div class="card mb-4">
+                    <div class="card-header fw-semibold">Lotes Listos para Inspección de Calidad</div>
+                    <div class="card-body">
+                        <div th:if="${#lists.isEmpty(lotesCalidad)}" class="text-center text-secondary py-3">
+                            No hay lotes esperando Control de Calidad. Avanza un lote hasta la etapa Control de Calidad en la pestaña 2.
+                        </div>
+
+                        <div th:each="lc : ${lotesCalidad}" class="p-3 rounded mb-3 bg-dark bg-opacity-50 border border-warning border-opacity-50">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <div>
+                                    <span class="fw-bold text-warning me-2" th:text="${lc.codigo}"></span>
+                                    <span class="fw-semibold"
+                                          th:text="${lc.detalleOp.variante.modelo.nombre + ' T' + lc.detalleOp.variante.talla.nombre + ' ' + lc.detalleOp.variante.color.nombre}"></span>
+                                </div>
+                                <span class="badge bg-info bg-opacity-25 text-info"
+                                      th:text="${'Total a revisar: ' + lc.cantidadProgramada + ' pares'}"></span>
+                            </div>
+
+                            <form th:action="@{/produccion/calidad/registrar}" method="post" class="row g-2 align-items-end">
+                                <input type="hidden" name="idLote" th:value="${lc.idLote}">
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small text-success mb-1">Aprobados</label>
+                                    <input type="number" min="0" th:max="${lc.cantidadProgramada}" th:value="${lc.cantidadProgramada}"
+                                           name="cantidadAprobada" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small text-warning mb-1">Reparables</label>
+                                    <input type="number" min="0" th:max="${lc.cantidadProgramada}" value="0"
+                                           name="cantidadReparable" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small text-danger mb-1">Defectuosos</label>
+                                    <input type="number" min="0" th:max="${lc.cantidadProgramada}" value="0"
+                                           name="cantidadDefectuosa" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label small text-secondary mb-1">Tipo de defecto (si hubo)</label>
+                                    <select name="idTipoDefecto" class="form-select form-select-sm">
+                                        <option value="">Ninguno</option>
+                                        <option th:each="td : ${tiposDefecto}" th:value="${td.idTipoDefecto}" th:text="${td.nombre}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-secondary mb-1">Observación</label>
+                                    <input type="text" name="observacion" class="form-control form-control-sm" placeholder="Opcional">
+                                </div>
+                                <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+                                    <span class="small text-secondary">
+                                        La suma debe dar <strong th:text="${lc.cantidadProgramada}"></strong>. Solo los <strong>Aprobados</strong> ingresan al stock de venta.
+                                    </span>
+                                    <button type="submit" class="btn btn-success btn-sm">
+                                        <i class="bi bi-check2-all me-1"></i> Finalizar Inspección e Ingresar Stock
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Historial de Controles de Calidad -->
+                <div class="card">
+                    <div class="card-header fw-semibold">Historial de Inspecciones de Calidad</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Lote</th>
+                                <th>Zapatilla</th>
+                                <th class="text-center">Revisados</th>
+                                <th class="text-center">Aprob.</th>
+                                <th class="text-center">Rep.</th>
+                                <th class="text-center">Def.</th>
+                                <th class="text-center">% Defectos</th>
+                                <th>Detalle</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${#lists.isEmpty(controles)}">
+                                <td colspan="9" class="text-center text-secondary py-3">Sin inspecciones registradas todavía.</td>
+                            </tr>
+                            <tr th:each="c : ${controles}">
+                                <td class="small text-secondary" th:text="${#temporals.format(c.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                                <td class="fw-bold" th:text="${c.lote.codigo}"></td>
+                                <td class="small" th:text="${c.lote.detalleOp.variante.modelo.nombre + ' T' + c.lote.detalleOp.variante.talla.nombre}"></td>
+                                <td class="text-center fw-semibold" th:text="${c.cantidadRevisada}"></td>
+                                <td class="text-center fw-bold text-success" th:text="${c.cantidadAprobada}"></td>
+                                <td class="text-center text-warning" th:text="${c.cantidadReparable}"></td>
+                                <td class="text-center text-danger" th:text="${c.cantidadDefectuosa}"></td>
+                                <td class="text-center">
+                                    <span class="badge"
+                                          th:classappend="${c.porcentajeDefectos > 5 ? 'bg-danger bg-opacity-25 text-danger' : 'bg-success bg-opacity-25 text-success'}"
+                                          th:text="${c.porcentajeDefectos + '%'}"></span>
+                                </td>
+                                <td class="small">
+                                    <div th:each="dd : ${c.defectos}" class="text-warning"
+                                         th:text="${dd.tipoDefecto.nombre + ' (' + dd.cantidad + ')'}"></div>
+                                    <div class="text-secondary" th:text="${c.observacion}"></div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

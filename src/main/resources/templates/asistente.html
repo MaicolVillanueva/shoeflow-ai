@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Asistente ShoeFlow AI')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('asistente')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Asistente Inteligente ShoeFlow AI')}"></header>
+
+        <main class="sf-content">
+            <div class="row g-4">
+                <!-- Panel de Preguntas Rápidas -->
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">
+                            <i class="bi bi-stars text-info me-1"></i> Consultas Rápidas
+                        </div>
+                        <div class="card-body d-flex flex-column gap-2">
+                            <p class="small text-secondary mb-2">
+                                Haz clic en cualquier consulta o escribe tu propia pregunta en el chat:
+                            </p>
+                            <button type="button" class="btn btn-outline-info btn-sm text-start" onclick="enviarRapida('Dame un resumen general del taller')">
+                                📊 Resumen general del taller
+                            </button>
+                            <button type="button" class="btn btn-outline-warning btn-sm text-start" onclick="enviarRapida('¿Quiénes me deben dinero en cobranzas?')">
+                                💰 ¿Quiénes me deben dinero?
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm text-start" onclick="enviarRapida('¿Qué materiales necesito comprar?')">
+                                🧱 ¿Qué materiales faltan comprar?
+                            </button>
+                            <button type="button" class="btn btn-outline-primary btn-sm text-start" onclick="enviarRapida('¿Cómo va la producción y los lotes?')">
+                                🏭 Estado de producción y calidad
+                            </button>
+                            <button type="button" class="btn btn-outline-success btn-sm text-start" onclick="enviarRapida('¿Cómo voy con mi meta del mes?')">
+                                🎯 Avance de mi meta mensual
+                            </button>
+                            <button type="button" class="btn btn-outline-light btn-sm text-start" onclick="enviarRapida('¿Cuánto debo pagar a los trabajadores?')">
+                                👷 Pagos y destajo del personal
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm text-start" onclick="enviarRapida('¿Qué zapatillas tienen stock bajo?')">
+                                👟 Ventas y stock de zapatillas
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ventana de Chat -->
+                <div class="col-lg-8">
+                    <div class="card d-flex flex-column" style="height: 540px;">
+                        <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-robot text-info me-2"></i>Chat con ShoeFlow AI</span>
+                            <span class="badge bg-success bg-opacity-25 text-success">Conectado a tus datos en vivo</span>
+                        </div>
+
+                        <div id="chatMensajes" class="card-body overflow-auto d-flex flex-column gap-3">
+                            <!-- Mensaje de bienvenida con resumen inicial -->
+                            <div class="p-3 rounded bg-dark border border-info border-opacity-25" style="max-width: 90%; white-space: pre-line;">
+                                <div class="small fw-bold text-info mb-1">ShoeFlow AI</div>
+                                <div class="small" th:text="${resumenInicial.texto}"></div>
+                                <div class="mt-2" th:if="${resumenInicial.urlAccion != null}">
+                                    <a th:href="@{${resumenInicial.urlAccion}}" class="btn btn-outline-info btn-sm py-0"
+                                       th:text="${resumenInicial.textoAccion}"></a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card-footer">
+                            <form id="formChat" class="d-flex gap-2" onsubmit="enviarPregunta(event)">
+                                <input type="hidden" id="csrfToken" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <input type="text" id="inpPregunta" class="form-control form-control-sm"
+                                       placeholder="Escribe tu pregunta... Ej. ¿Cuánto me deben? o ¿Cómo va la meta?" required autocomplete="off">
+                                <button type="submit" class="btn btn-primary btn-sm px-3">
+                                    <i class="bi bi-send-fill"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    const chatBox = document.getElementById('chatMensajes');
+    const inpPregunta = document.getElementById('inpPregunta');
+    const csrfInput = document.getElementById('csrfToken');
+
+    function agregarBurbujaUsuario(texto) {
+        const div = document.createElement('div');
+        div.className = 'p-3 rounded bg-primary bg-opacity-25 border border-primary border-opacity-50 align-self-end small';
+        div.style.maxWidth = '85%';
+        div.textContent = texto;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function agregarBurbujaAi(data) {
+        const div = document.createElement('div');
+        div.className = 'p-3 rounded bg-dark border border-info border-opacity-25';
+        div.style.maxWidth = '90%';
+        div.style.whiteSpace = 'pre-line';
+
+        const titulo = document.createElement('div');
+        titulo.className = 'small fw-bold text-info mb-1';
+        titulo.textContent = 'ShoeFlow AI';
+
+        const cuerpo = document.createElement('div');
+        cuerpo.className = 'small';
+        cuerpo.textContent = data.texto;
+
+        div.appendChild(titulo);
+        div.appendChild(cuerpo);
+
+        if (data.urlAccion && data.textoAccion) {
+            const contBtn = document.createElement('div');
+            contBtn.className = 'mt-2';
+            const link = document.createElement('a');
+            link.href = data.urlAccion;
+            link.className = 'btn btn-outline-info btn-sm py-0';
+            link.textContent = data.textoAccion;
+            contBtn.appendChild(link);
+            div.appendChild(contBtn);
+        }
+
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function enviarPregunta(e) {
+        e.preventDefault();
+        const texto = inpPregunta.value.trim();
+        if (!texto) return;
+
+        agregarBurbujaUsuario(texto);
+        inpPregunta.value = '';
+
+        const formData = new URLSearchParams();
+        formData.append('pregunta', texto);
+        formData.append(csrfInput.name, csrfInput.value);
+
+        try {
+            const resp = await fetch('/asistente/preguntar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData.toString()
+            });
+            const data = await resp.json();
+            agregarBurbujaAi(data);
+        } catch (err) {
+            agregarBurbujaAi({ texto: 'Hubo un problema al consultar los datos. Intenta nuevamente.' });
+        }
+    }
+
+    function enviarRapida(texto) {
+        inpPregunta.value = texto;
+        document.getElementById('formChat').requestSubmit();
+    }
+</script>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

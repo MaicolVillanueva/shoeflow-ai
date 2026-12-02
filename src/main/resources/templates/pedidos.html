@@ -41,21 +41,31 @@
                             <table class="table table-sm align-middle" id="tablaDetalles">
                                 <thead>
                                 <tr>
-                                    <th style="width: 48%">Variante (Modelo / Talla / Color / Stock)</th>
-                                    <th style="width: 15%">Pares</th>
-                                    <th style="width: 17%">Precio Unit. (S/)</th>
-                                    <th style="width: 15%" class="text-end">Subtotal</th>
+                                    <th style="width: 8%">Vista</th>
+                                    <th style="width: 44%">Variante (Modelo / Talla / Color / Stock)</th>
+                                    <th style="width: 13%">Pares</th>
+                                    <th style="width: 16%">Precio Unit. (S/)</th>
+                                    <th style="width: 14%" class="text-end">Subtotal</th>
                                     <th style="width: 5%"></th>
                                 </tr>
                                 </thead>
                                 <tbody id="tbodyDetalles">
                                 <tr class="fila-detalle">
                                     <td>
-                                        <select name="varianteIds" class="form-select form-select-sm sel-variante" required onchange="actualizarPrecio(this)">
-                                            <option value="" data-precio="0">-- Selecciona zapatilla --</option>
+                                        <div class="d-flex align-items-center gap-2 cel-preview">
+                                            <span class="sf-thumb-placeholder"><i class="bi bi-image"></i></span>
+                                            <span class="sf-swatch d-none"></span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <select name="varianteIds" class="form-select form-select-sm sel-variante" required onchange="actualizarVariante(this)">
+                                            <option value="" data-precio="0" data-img="" data-swatch="" data-titulo="">-- Selecciona zapatilla --</option>
                                             <option th:each="inv : ${inventarios}"
                                                     th:value="${inv.variante.idVariante}"
-                                                    th:attr="data-precio=${inv.variante.precioEfectivo}"
+                                                    th:attr="data-precio=${inv.variante.precioEfectivo},
+                                                             data-img=${inv.variante.imagenEfectiva != null ? inv.variante.imagenEfectiva : ''},
+                                                             data-swatch=${inv.variante.color.estiloSwatch},
+                                                             data-titulo=${inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre}"
                                                     th:text="${inv.variante.codigoSku + ' | ' + inv.variante.modelo.nombre + ' T' + inv.variante.talla.nombre + ' ' + inv.variante.color.nombre + ' (Stock: ' + inv.stockActual + ')'}">
                                             </option>
                                         </select>
@@ -88,7 +98,7 @@
                 </div>
             </div>
 
-            <!-- Lista de Pedidos -->
+            <!-- Lista de Pedidos con foto y color -->
             <div class="card">
                 <div class="card-header fw-semibold">Seguimiento de Pedidos</div>
                 <div class="table-responsive">
@@ -117,9 +127,18 @@
                                 <div class="small text-secondary" th:text="${p.observacion}"></div>
                             </td>
                             <td class="small">
-                                <div class="fw-semibold mb-1" th:text="${p.totalPares + ' pares en total:'}"></div>
-                                <div th:each="d : ${p.detalles}"
-                                     th:text="${'• ' + d.cantidad + 'x ' + d.variante.modelo.nombre + ' T' + d.variante.talla.nombre + ' ' + d.variante.color.nombre + ' (S/ ' + #numbers.formatDecimal(d.precioUnitario, 1, 2) + ')'}">
+                                <div class="fw-semibold mb-2 text-info" th:text="${p.totalPares + ' pares en total'}"></div>
+                                <div th:each="d : ${p.detalles}" class="d-flex align-items-center gap-2 mb-1">
+                                    <img th:if="${d.variante.imagenEfectiva != null}"
+                                         th:src="${d.variante.imagenEfectiva}"
+                                         th:attr="data-titulo=${d.variante.modelo.nombre + ' - ' + d.variante.color.nombre}"
+                                         onclick="verFotoZapatilla(this.src, this.getAttribute('data-titulo'))"
+                                         class="sf-thumb" style="width: 36px; height: 36px;" alt="Zapatilla">
+                                    <span th:if="${d.variante.imagenEfectiva == null}" class="sf-thumb-placeholder" style="width: 36px; height: 36px; font-size: 0.9rem;">
+                                        <i class="bi bi-image"></i>
+                                    </span>
+                                    <span class="sf-swatch" th:style="${d.variante.color.estiloSwatch}"></span>
+                                    <span th:text="${d.cantidad + 'x ' + d.variante.modelo.nombre + ' T' + d.variante.talla.nombre + ' ' + d.variante.color.nombre + ' (S/ ' + #numbers.formatDecimal(d.precioUnitario, 1, 2) + ')'}"></span>
                                 </div>
                             </td>
                             <td class="small" th:text="${p.fechaEntregaEstimada != null ? #temporals.format(p.fechaEntregaEstimada, 'dd/MM/yyyy') : 'Sin fecha'}"></td>
@@ -150,11 +169,23 @@
 </div>
 
 <script>
-    function actualizarPrecio(selectEl) {
+    function actualizarVariante(selectEl) {
         const fila = selectEl.closest('tr');
         const opcion = selectEl.options[selectEl.selectedIndex];
         const precio = parseFloat(opcion.getAttribute('data-precio') || '0');
+        const img = opcion.getAttribute('data-img') || '';
+        const swatch = opcion.getAttribute('data-swatch') || '';
+        const titulo = opcion.getAttribute('data-titulo') || '';
+
         fila.querySelector('.inp-precio').value = precio.toFixed(2);
+
+        const cont = fila.querySelector('.cel-preview');
+        const fotoHtml = img
+            ? `<img src="${img}" class="sf-thumb" style="width:40px;height:40px;" onclick="verFotoZapatilla('${img}', '${titulo.replace(/'/g, '')}')" alt="Zapatilla">`
+            : `<span class="sf-thumb-placeholder" style="width:40px;height:40px;"><i class="bi bi-image"></i></span>`;
+        const colorHtml = swatch ? `<span class="sf-swatch" style="${swatch}"></span>` : '';
+        cont.innerHTML = fotoHtml + colorHtml;
+
         recalcularTotal();
     }
 
@@ -177,6 +208,7 @@
         nueva.querySelector('.inp-cant').value = 1;
         nueva.querySelector('.inp-precio').value = '0.00';
         nueva.querySelector('.cel-subtotal').textContent = 'S/ 0.00';
+        nueva.querySelector('.cel-preview').innerHTML = `<span class="sf-thumb-placeholder" style="width:40px;height:40px;"><i class="bi bi-image"></i></span>`;
         tbody.appendChild(nueva);
     }
 

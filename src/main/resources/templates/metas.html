@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Metas y Crecimiento')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('metas')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Metas Comerciales y Crecimiento')}"></header>
+
+        <main class="sf-content">
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+            <!-- Selector de periodo -->
+            <div class="d-flex justify-content-end mb-3">
+                <form th:action="@{/metas}" method="get" class="d-flex gap-2">
+                    <select name="mes" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="1" th:selected="${mesSel == 1}">Enero</option>
+                        <option value="2" th:selected="${mesSel == 2}">Febrero</option>
+                        <option value="3" th:selected="${mesSel == 3}">Marzo</option>
+                        <option value="4" th:selected="${mesSel == 4}">Abril</option>
+                        <option value="5" th:selected="${mesSel == 5}">Mayo</option>
+                        <option value="6" th:selected="${mesSel == 6}">Junio</option>
+                        <option value="7" th:selected="${mesSel == 7}">Julio</option>
+                        <option value="8" th:selected="${mesSel == 8}">Agosto</option>
+                        <option value="9" th:selected="${mesSel == 9}">Septiembre</option>
+                        <option value="10" th:selected="${mesSel == 10}">Octubre</option>
+                        <option value="11" th:selected="${mesSel == 11}">Noviembre</option>
+                        <option value="12" th:selected="${mesSel == 12}">Diciembre</option>
+                    </select>
+                    <input type="number" name="anio" th:value="${anioSel}" class="form-control form-control-sm" style="width: 95px;" onchange="this.form.submit()">
+                </form>
+            </div>
+
+            <!-- Avance del Mes -->
+            <div class="row g-3 mb-4 sf-stagger">
+                <div class="col-md-6">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small text-secondary">Avance en Pares</span>
+                                <span class="badge bg-info bg-opacity-25 text-info" th:text="${resumen.pctPares + '%'}">0%</span>
+                            </div>
+                            <div class="fs-4 fw-bold mb-2">
+                                <span class="text-info" th:text="${resumen.paresVendidos}">0</span>
+                                <span class="text-secondary fs-6" th:text="${' / ' + resumen.metaPares + ' pares'}"></span>
+                            </div>
+                            <div class="progress mb-2" style="height: 8px;">
+                                <div class="progress-bar bg-info" th:style="${'width: ' + resumen.barraPares + '%'}"></div>
+                            </div>
+                            <div class="small text-secondary d-flex justify-content-between">
+                                <span>Semanal: <strong class="text-light" th:text="${resumen.metaSemanalPares + ' pares'}"></strong></span>
+                                <span>Faltan: <strong class="text-warning" th:text="${resumen.faltantePares + ' pares'}"></strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card sf-kpi-card h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small text-secondary">Avance en Facturación</span>
+                                <span class="badge bg-success bg-opacity-25 text-success" th:text="${resumen.pctIngresos + '%'}">0%</span>
+                            </div>
+                            <div class="fs-4 fw-bold mb-2">
+                                <span class="text-success" th:text="${'S/ ' + #numbers.formatDecimal(resumen.ingresosVendidos, 1, 2)}"></span>
+                                <span class="text-secondary fs-6" th:text="${' / S/ ' + #numbers.formatDecimal(resumen.metaIngresos, 1, 2)}"></span>
+                            </div>
+                            <div class="progress mb-2" style="height: 8px;">
+                                <div class="progress-bar bg-success" th:style="${'width: ' + resumen.barraIngresos + '%'}"></div>
+                            </div>
+                            <div class="small text-secondary d-flex justify-content-between">
+                                <span>Semanal: <strong class="text-light" th:text="${'S/ ' + #numbers.formatDecimal(resumen.metaSemanalIngresos, 1, 2)}"></strong></span>
+                                <span>Faltan: <strong class="text-warning" th:text="${'S/ ' + #numbers.formatDecimal(resumen.faltanteIngresos, 1, 2)}"></strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recálculo dinámico diario -->
+            <div class="card mb-4 border-info border-opacity-25">
+                <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <div class="small text-secondary">Ritmo diario necesario para cumplir la meta del mes</div>
+                        <div class="fw-bold fs-5">
+                            <span class="text-info" th:text="${resumen.nuevaDiariaPares + ' pares/día'}"></span>
+                            <span class="text-secondary mx-2">•</span>
+                            <span class="text-success" th:text="${'S/ ' + #numbers.formatDecimal(resumen.nuevaDiariaIngresos, 1, 2) + ' / día'}"></span>
+                        </div>
+                        <div class="small text-secondary">
+                            Meta diaria inicial: <span th:text="${resumen.metaDiariaBasePares + ' pares'}"></span>
+                            (<span th:text="${'S/ ' + #numbers.formatDecimal(resumen.metaDiariaBaseIngresos, 1, 2)}"></span>)
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fs-4 fw-bold text-warning" th:text="${resumen.diasRestantes}">0</div>
+                        <div class="small text-secondary" th:text="${'días operativos restantes (de ' + resumen.diasOperativosMes + ')'}"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4 mb-4">
+                <!-- Formulario Configurar Meta -->
+                <div class="col-lg-5">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">Configurar Meta del Periodo</div>
+                        <div class="card-body">
+                            <form th:action="@{/metas/guardar}" method="post">
+                                <div class="row g-2 mb-2">
+                                    <div class="col-7">
+                                        <label class="form-label small text-secondary">Mes</label>
+                                        <select name="mes" class="form-select form-select-sm" required>
+                                            <option value="1" th:selected="${mesSel == 1}">Enero</option>
+                                            <option value="2" th:selected="${mesSel == 2}">Febrero</option>
+                                            <option value="3" th:selected="${mesSel == 3}">Marzo</option>
+                                            <option value="4" th:selected="${mesSel == 4}">Abril</option>
+                                            <option value="5" th:selected="${mesSel == 5}">Mayo</option>
+                                            <option value="6" th:selected="${mesSel == 6}">Junio</option>
+                                            <option value="7" th:selected="${mesSel == 7}">Julio</option>
+                                            <option value="8" th:selected="${mesSel == 8}">Agosto</option>
+                                            <option value="9" th:selected="${mesSel == 9}">Septiembre</option>
+                                            <option value="10" th:selected="${mesSel == 10}">Octubre</option>
+                                            <option value="11" th:selected="${mesSel == 11}">Noviembre</option>
+                                            <option value="12" th:selected="${mesSel == 12}">Diciembre</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-5">
+                                        <label class="form-label small text-secondary">Año</label>
+                                        <input type="number" name="anio" th:value="${anioSel}" class="form-control form-control-sm" required>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Meta de Pares</label>
+                                        <input type="number" min="0" name="metaPares"
+                                               th:value="${resumen.tieneMeta ? resumen.meta.metaPares : 200}"
+                                               class="form-control form-control-sm" required>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Meta de Ingresos (S/)</label>
+                                        <input type="number" step="0.01" min="0" name="metaIngresos"
+                                               th:value="${resumen.tieneMeta ? resumen.meta.metaIngresos : 15000}"
+                                               class="form-control form-control-sm" required>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Días laborales / sem.</label>
+                                        <select name="diasOperativosSemana" class="form-select form-select-sm">
+                                            <option value="5" th:selected="${resumen.tieneMeta and resumen.meta.diasOperativosSemana == 5}">5 días (Lun-Vie)</option>
+                                            <option value="6" th:selected="${!resumen.tieneMeta or resumen.meta.diasOperativosSemana == 6}">6 días (Lun-Sáb)</option>
+                                            <option value="7" th:selected="${resumen.tieneMeta and resumen.meta.diasOperativosSemana == 7}">7 días (Todos)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Crecimiento esp. (%)</label>
+                                        <input type="number" step="0.5" name="crecimientoEsperadoPct"
+                                               th:value="${resumen.tieneMeta ? resumen.meta.crecimientoEsperadoPct : 10}"
+                                               class="form-control form-control-sm">
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary">Observación (opcional)</label>
+                                    <input type="text" name="observacion" class="form-control form-control-sm"
+                                           th:value="${resumen.tieneMeta ? resumen.meta.observacion : ''}"
+                                           placeholder="Ej. Campaña navideña / escolar">
+                                </div>
+
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Guardar Meta del Mes</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Comparativa de Crecimiento (HU-34) -->
+                <div class="col-lg-7">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">Medición de Crecimiento (Comparativa de Periodos)</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0 align-middle">
+                                <thead>
+                                <tr>
+                                    <th>Periodo</th>
+                                    <th class="text-end">Actual</th>
+                                    <th class="text-end">Anterior</th>
+                                    <th class="text-end">Variación</th>
+                                    <th class="text-center">Tendencia</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="comp : ${comparativas}">
+                                    <td class="small fw-semibold" th:text="${comp.titulo}"></td>
+                                    <td class="text-end small">
+                                        <div class="fw-bold" th:text="${'S/ ' + #numbers.formatDecimal(comp.ingresosActual, 1, 2)}"></div>
+                                        <div class="text-secondary" th:text="${comp.paresActual + ' pares'}"></div>
+                                    </td>
+                                    <td class="text-end small text-secondary">
+                                        <div th:text="${'S/ ' + #numbers.formatDecimal(comp.ingresosAnterior, 1, 2)}"></div>
+                                        <div th:text="${comp.paresAnterior + ' pares'}"></div>
+                                    </td>
+                                    <td class="text-end small fw-bold"
+                                        th:classappend="${comp.variacionIngresosPct > 0 ? 'text-success' : (comp.variacionIngresosPct < 0 ? 'text-danger' : 'text-secondary')}"
+                                        th:text="${(comp.variacionIngresosPct > 0 ? '+' : '') + comp.variacionIngresosPct + '%'}"></td>
+                                    <td class="text-center">
+                                        <span class="badge"
+                                              th:classappend="${comp.tendencia == 'CRECIMIENTO' ? 'bg-success bg-opacity-25 text-success' : (comp.tendencia == 'DISMINUCION' ? 'bg-danger bg-opacity-25 text-danger' : 'bg-secondary bg-opacity-25 text-secondary')}"
+                                              th:text="${comp.tendencia}"></span>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Historial de Metas -->
+            <div class="card">
+                <div class="card-header fw-semibold">Historial de Metas Configuradas</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead>
+                        <tr>
+                            <th>Periodo</th>
+                            <th class="text-end">Meta Pares</th>
+                            <th class="text-end">Meta Ingresos</th>
+                            <th class="text-center">Días/Sem</th>
+                            <th class="text-end">Crec. Esp.</th>
+                            <th>Observación</th>
+                            <th class="text-end">Ver</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(historialMetas)}">
+                            <td colspan="7" class="text-center text-secondary py-3">Aún no has configurado ninguna meta mensual.</td>
+                        </tr>
+                        <tr th:each="hm : ${historialMetas}">
+                            <td class="fw-semibold" th:text="${hm.nombreMes + ' ' + hm.anio}"></td>
+                            <td class="text-end" th:text="${hm.metaPares + ' pares'}"></td>
+                            <td class="text-end fw-semibold text-success" th:text="${'S/ ' + #numbers.formatDecimal(hm.metaIngresos, 1, 2)}"></td>
+                            <td class="text-center small" th:text="${hm.diasOperativosSemana}"></td>
+                            <td class="text-end small" th:text="${hm.crecimientoEsperadoPct + '%'}"></td>
+                            <td class="small text-secondary" th:text="${hm.observacion != null ? hm.observacion : '-'}"></td>
+                            <td class="text-end">
+                                <a th:href="@{/metas(anio=${hm.anio}, mes=${hm.mes})}" class="btn btn-outline-info btn-sm py-0">Abrir</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

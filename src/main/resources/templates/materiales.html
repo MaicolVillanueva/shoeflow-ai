@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Materia Prima y Proveedores')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('materiales')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Almacén de Materia Prima y Proveedores')}"></header>
+
+        <main class="sf-content">
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+            <!-- KPIs resumen -->
+            <div class="row g-3 mb-4 sf-stagger">
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Materiales registrados</div>
+                            <div class="fs-4 fw-bold text-info" th:text="${totalMateriales}">0</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Alertas de stock crítico</div>
+                            <div class="fs-4 fw-bold" th:classappend="${alertasStock > 0 ? 'text-danger' : 'text-success'}"
+                                 th:text="${alertasStock}">0</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Valor estimado en almacén</div>
+                            <div class="fs-4 fw-bold text-success" th:text="${'S/ ' + #numbers.formatDecimal(valorInventario, 1, 2)}">S/ 0.00</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestañas -->
+            <ul class="nav nav-pills mb-4 gap-2">
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${tabActiva == 'inventario' ? 'active' : 'bg-dark text-secondary'}"
+                       th:href="@{/materiales(tab='inventario')}">
+                        <i class="bi bi-layers me-1"></i> Materiales e Inventario
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${tabActiva == 'proveedores' ? 'active' : 'bg-dark text-secondary'}"
+                       th:href="@{/materiales(tab='proveedores')}">
+                        <i class="bi bi-truck me-1"></i> Proveedores y Precios
+                    </a>
+                </li>
+            </ul>
+
+            <!-- PESTAÑA 1: MATERIALES E INVENTARIO -->
+            <div th:if="${tabActiva == 'inventario'}">
+                <div class="row g-4 mb-4">
+                    <!-- 1. Nuevo / Editar Material -->
+                    <div class="col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header fw-semibold"
+                                 th:text="${materialForm.idMaterial != null ? 'Editar Material / Actualizar Precio' : '1. Registrar Materia Prima'}"></div>
+                            <div class="card-body">
+                                <form th:action="@{/materiales/guardar}" method="post">
+                                    <input type="hidden" name="idMaterial" th:value="${materialForm.idMaterial}">
+
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-4">
+                                            <label class="form-label small text-secondary">Código</label>
+                                            <input type="text" name="codigo" class="form-control form-control-sm"
+                                                   th:value="${materialForm.codigo}" placeholder="MAT-001" required maxlength="30">
+                                        </div>
+                                        <div class="col-8">
+                                            <label class="form-label small text-secondary">Nombre del material</label>
+                                            <input type="text" name="nombre" class="form-control form-control-sm"
+                                                   th:value="${materialForm.nombre}" placeholder="Ej. Suela R45 / Cuero Negro" required maxlength="100">
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-4">
+                                            <label class="form-label small text-secondary">Unidad</label>
+                                            <select name="idUnidad" class="form-select form-select-sm" required>
+                                                <option th:each="u : ${unidades}" th:value="${u.idUnidad}"
+                                                        th:selected="${materialForm.unidad != null and materialForm.unidad.idUnidad == u.idUnidad}"
+                                                        th:text="${u.nombre + ' (' + u.abreviatura + ')'}"></option>
+                                            </select>
+                                        </div>
+                                        <div class="col-4">
+                                            <label class="form-label small text-secondary">Costo prom. (S/)</label>
+                                            <input type="number" step="0.01" min="0" name="costoPromedio"
+                                                   th:value="${materialForm.costoPromedio != null ? materialForm.costoPromedio : 0}"
+                                                   class="form-control form-control-sm" required>
+                                        </div>
+                                        <div class="col-4">
+                                            <label class="form-label small text-secondary">Stock mínimo</label>
+                                            <input type="number" step="0.01" min="0" name="stockMinimo"
+                                                   th:value="${stockMinimoForm}"
+                                                   class="form-control form-control-sm" required>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small text-secondary">Descripción (opcional)</label>
+                                        <input type="text" name="descripcion" class="form-control form-control-sm"
+                                               th:value="${materialForm.descripcion}" maxlength="300">
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary btn-sm flex-fill"
+                                                th:text="${materialForm.idMaterial != null ? 'Guardar Cambios' : 'Guardar Material'}"></button>
+                                        <a th:if="${materialForm.idMaterial != null}" th:href="@{/materiales(tab='inventario')}"
+                                           class="btn btn-outline-secondary btn-sm">Cancelar</a>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Ingreso o Uso de Material -->
+                    <div class="col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header fw-semibold">2. Comprar o Usar Material en el Taller</div>
+                            <div class="card-body">
+                                <form th:action="@{/materiales/movimientos}" method="post">
+                                    <div class="mb-2">
+                                        <label class="form-label small text-secondary">Material</label>
+                                        <select name="idMaterial" class="form-select form-select-sm" required>
+                                            <option value="">-- Selecciona --</option>
+                                            <option th:each="inv : ${inventariosActivos}" th:value="${inv.material.idMaterial}"
+                                                    th:text="${inv.material.codigo + ' - ' + inv.material.nombre + ' (Quedan: ' + #numbers.formatDecimal(inv.stockActual, 1, 2) + ' ' + inv.material.unidad.abreviatura + ')'}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-8">
+                                            <label class="form-label small text-secondary">¿Qué hiciste con este material?</label>
+                                            <select name="tipoMovimiento" class="form-select form-select-sm" required>
+                                                <option value="ENTRADA_COMPRA">➕ Compré material (sumar al almacén)</option>
+                                                <option value="SALIDA_PRODUCCION">✂️ Lo entregué al taller para fabricar (restar)</option>
+                                                <option value="ENTRADA_AJUSTE">📦 Stock inicial / conteo físico (sumar)</option>
+                                                <option value="SALIDA_AJUSTE">⚠️ Material dañado o merma (restar)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-4">
+                                            <label class="form-label small text-secondary">Cantidad</label>
+                                            <input type="number" step="0.01" min="0.01" name="cantidad" class="form-control form-control-sm" required>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small text-secondary">Detalle / Nota</label>
+                                        <input type="text" name="motivo" class="form-control form-control-sm" placeholder="Ej. Compré en tienda / Entregado a corte para Runner X">
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-sm w-100">Actualizar Stock</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Stock Actual -->
+                <div class="card mb-4">
+                    <div class="card-header fw-semibold">Stock Actual de Materia Prima</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0 align-middle">
+                            <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Material</th>
+                                <th>Unidad</th>
+                                <th class="text-end">Costo Prom.</th>
+                                <th class="text-end">Stock Actual</th>
+                                <th class="text-end">Mínimo</th>
+                                <th class="text-center">Estado</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${#lists.isEmpty(inventarios)}">
+                                <td colspan="8" class="text-center text-secondary py-3">Aún no hay materiales registrados.</td>
+                            </tr>
+                            <tr th:each="inv : ${inventarios}" th:classappend="${!inv.material.estado ? 'opacity-50' : ''}">
+                                <td class="fw-semibold" th:text="${inv.material.codigo}"></td>
+                                <td>
+                                    <div class="fw-semibold" th:text="${inv.material.nombre}"></div>
+                                    <div class="small text-secondary" th:text="${inv.material.descripcion}"></div>
+                                </td>
+                                <td class="small" th:text="${inv.material.unidad.abreviatura}"></td>
+                                <td class="text-end small" th:text="${'S/ ' + #numbers.formatDecimal(inv.material.costoPromedio, 1, 2)}"></td>
+                                <td class="text-end fw-bold" th:text="${#numbers.formatDecimal(inv.stockActual, 1, 2)}"></td>
+                                <td class="text-end text-secondary" th:text="${#numbers.formatDecimal(inv.stockMinimo, 1, 2)}"></td>
+                                <td class="text-center">
+                                    <span th:if="${!inv.material.estado}" class="badge bg-secondary bg-opacity-25 text-secondary">Inactivo</span>
+                                    <span th:if="${inv.material.estado and inv.stockCritico}" class="badge bg-danger bg-opacity-25 text-danger">Stock bajo</span>
+                                    <span th:if="${inv.material.estado and !inv.stockCritico}" class="badge bg-success bg-opacity-25 text-success">OK</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a th:href="@{/materiales(editarMaterial=${inv.material.idMaterial})}"
+                                       class="btn btn-outline-info btn-sm py-0">Editar</a>
+                                    <form th:action="@{/materiales/{id}/estado(id=${inv.material.idMaterial})}" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm py-0"
+                                                th:text="${inv.material.estado ? 'Baja' : 'Activar'}"></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Historial de Movimientos -->
+                <div class="card">
+                    <div class="card-header fw-semibold">Últimos Movimientos de Almacén</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Material</th>
+                                <th>Tipo</th>
+                                <th class="text-end">Cant.</th>
+                                <th class="text-center">Ant. → Nuevo</th>
+                                <th>Motivo</th>
+                                <th>Usuario</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:if="${#lists.isEmpty(movimientos)}">
+                                <td colspan="7" class="text-center text-secondary py-3">Sin movimientos registrados todavía.</td>
+                            </tr>
+                            <tr th:each="m : ${movimientos}">
+                                <td class="small text-secondary" th:text="${#temporals.format(m.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                                <td class="fw-semibold" th:text="${m.material.nombre}"></td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${m.entrada ? 'bg-success bg-opacity-25 text-success' : 'bg-danger bg-opacity-25 text-danger'}"
+                                          th:text="${m.tipoLegible}"></span>
+                                </td>
+                                <td class="text-end fw-bold"
+                                    th:classappend="${m.entrada ? 'text-success' : 'text-danger'}"
+                                    th:text="${(m.entrada ? '+ ' : '- ') + #numbers.formatDecimal(m.cantidad, 1, 2) + ' ' + m.material.unidad.abreviatura}"></td>
+                                <td class="text-center small" th:text="${#numbers.formatDecimal(m.stockAnterior, 1, 2) + ' → ' + #numbers.formatDecimal(m.stockNuevo, 1, 2)}"></td>
+                                <td class="small" th:text="${m.motivo}"></td>
+                                <td class="small" th:text="${m.usuario.nombreUsuario}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PESTAÑA 2: PROVEEDORES Y MATERIALES SUMINISTRADOS -->
+            <div th:if="${tabActiva == 'proveedores'}">
+                <div class="row g-4">
+                    <div class="col-lg-4 d-flex flex-column gap-4">
+                        <!-- Crear / Editar Proveedor -->
+                        <div class="card">
+                            <div class="card-header fw-semibold"
+                                 th:text="${proveedorForm.idProveedor != null ? 'Editar Proveedor' : '1. Nuevo Proveedor'}"></div>
+                            <div class="card-body">
+                                <form th:action="@{/materiales/proveedores/guardar}" method="post">
+                                    <input type="hidden" name="idProveedor" th:value="${proveedorForm.idProveedor}">
+                                    <div class="mb-2">
+                                        <label class="form-label small text-secondary">RUC / Documento</label>
+                                        <input type="text" name="ruc" class="form-control form-control-sm"
+                                               th:value="${proveedorForm.ruc}" required maxlength="20">
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label small text-secondary">Razón Social</label>
+                                        <input type="text" name="razonSocial" class="form-control form-control-sm"
+                                               th:value="${proveedorForm.razonSocial}" required maxlength="150">
+                                    </div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6">
+                                            <label class="form-label small text-secondary">Teléfono</label>
+                                            <input type="text" name="telefono" class="form-control form-control-sm"
+                                                   th:value="${proveedorForm.telefono}" maxlength="20">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small text-secondary">Correo</label>
+                                            <input type="email" name="correo" class="form-control form-control-sm"
+                                                   th:value="${proveedorForm.correo}" maxlength="150">
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small text-secondary">Dirección</label>
+                                        <input type="text" name="direccion" class="form-control form-control-sm"
+                                               th:value="${proveedorForm.direccion}" maxlength="250">
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <button type="submit" class="btn btn-primary btn-sm flex-fill">Guardar Proveedor</button>
+                                        <a th:if="${proveedorForm.idProveedor != null}" th:href="@{/materiales(tab='proveedores')}"
+                                           class="btn btn-outline-secondary btn-sm">Cancelar</a>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Vincular Proveedor con Material -->
+                        <div class="card">
+                            <div class="card-header fw-semibold">2. Asociar Material y Precio</div>
+                            <div class="card-body">
+                                <form th:action="@{/materiales/proveedores/vincular}" method="post">
+                                    <div class="mb-2">
+                                        <label class="form-label small text-secondary">Proveedor</label>
+                                        <select name="idProveedor" class="form-select form-select-sm" required>
+                                            <option value="">-- Selecciona --</option>
+                                            <option th:each="p : ${proveedoresActivos}" th:value="${p.idProveedor}"
+                                                    th:text="${p.razonSocial}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label small text-secondary">Material</label>
+                                        <select name="idMaterial" class="form-select form-select-sm" required>
+                                            <option value="">-- Selecciona --</option>
+                                            <option th:each="m : ${materialesActivos}" th:value="${m.idMaterial}"
+                                                    th:text="${m.codigo + ' - ' + m.nombre + ' (' + m.unidad.abreviatura + ')'}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <label class="form-label small text-secondary">Precio ref. (S/)</label>
+                                            <input type="number" step="0.01" min="0" name="precioReferencia" class="form-control form-control-sm" placeholder="Ej. 5.20">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small text-secondary">Entrega (días)</label>
+                                            <input type="number" min="0" name="tiempoEntregaDias" class="form-control form-control-sm" placeholder="Ej. 2">
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-success btn-sm w-100">Guardar Asociación</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-8 d-flex flex-column gap-4">
+                        <!-- Directorio de Proveedores -->
+                        <div class="card">
+                            <div class="card-header fw-semibold">Directorio de Proveedores</div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover mb-0 align-middle">
+                                    <thead>
+                                    <tr>
+                                        <th>RUC</th>
+                                        <th>Razón Social</th>
+                                        <th>Contacto</th>
+                                        <th class="text-center">Estado</th>
+                                        <th class="text-end">Acciones</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr th:if="${#lists.isEmpty(proveedores)}">
+                                        <td colspan="5" class="text-center text-secondary py-3">Aún no hay proveedores registrados.</td>
+                                    </tr>
+                                    <tr th:each="p : ${proveedores}">
+                                        <td class="small" th:text="${p.ruc}"></td>
+                                        <td>
+                                            <div class="fw-semibold" th:text="${p.razonSocial}"></div>
+                                            <div class="small text-secondary" th:text="${p.direccion}"></div>
+                                        </td>
+                                        <td class="small">
+                                            <div th:text="${p.telefono != null ? p.telefono : '-'}"></div>
+                                            <div class="text-secondary" th:text="${p.correo}"></div>
+                                        </td>
+                                        <td class="text-center">
+                                            <span th:if="${p.estado}" class="badge bg-success bg-opacity-25 text-success">Activo</span>
+                                            <span th:unless="${p.estado}" class="badge bg-secondary bg-opacity-25 text-secondary">Inactivo</span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <a th:href="@{/materiales(editarProveedor=${p.idProveedor})}" class="btn btn-outline-info btn-sm py-0">Editar</a>
+                                            <form th:action="@{/materiales/proveedores/{id}/estado(id=${p.idProveedor})}" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm py-0"
+                                                        th:text="${p.estado ? 'Baja' : 'Activar'}"></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Catálogo Proveedor → Material -->
+                        <div class="card">
+                            <div class="card-header fw-semibold">Lista de Precios por Proveedor</div>
+                            <div class="table-responsive">
+                                <table class="table table-sm mb-0 align-middle">
+                                    <thead>
+                                    <tr>
+                                        <th>Proveedor</th>
+                                        <th>Material</th>
+                                        <th class="text-end">Precio Ref.</th>
+                                        <th class="text-center">Entrega Est.</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr th:if="${#lists.isEmpty(relaciones)}">
+                                        <td colspan="4" class="text-center text-secondary py-3">Aún no hay materiales vinculados a proveedores.</td>
+                                    </tr>
+                                    <tr th:each="r : ${relaciones}">
+                                        <td class="fw-semibold" th:text="${r.proveedor.razonSocial}"></td>
+                                        <td class="small" th:text="${r.material.codigo + ' - ' + r.material.nombre + ' (' + r.material.unidad.abreviatura + ')'}"></td>
+                                        <td class="text-end fw-bold text-success"
+                                            th:text="${r.precioReferencia != null ? 'S/ ' + #numbers.formatDecimal(r.precioReferencia, 1, 2) : '-'}"></td>
+                                        <td class="text-center small"
+                                            th:text="${r.tiempoEntregaDias != null ? r.tiempoEntregaDias + ' días' : '-'}"></td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

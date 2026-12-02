@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Destajo y Liquidaciones')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('pagos_trabajadores')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Destajo, Adelantos y Liquidaciones')}"></header>
+
+        <main class="sf-content">
+            <!-- Filtro por estado de cuenta del trabajador -->
+            <div class="d-flex justify-content-end flex-wrap gap-2 mb-3">
+                <form th:action="@{/pagos-trabajadores}" method="get" class="d-flex gap-2">
+                    <select name="trabajadorId" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Todos los trabajadores</option>
+                        <option th:each="t : ${todosTrabajadores}" th:value="${t.idTrabajador}"
+                                th:selected="${trabajadorFiltro == t.idTrabajador}"
+                                th:text="${'Estado de cuenta: ' + t.nombreCompleto}"></option>
+                    </select>
+                    <a th:if="${trabajadorFiltro != null}" th:href="@{/pagos-trabajadores}" class="btn btn-outline-secondary btn-sm">Ver todos</a>
+                </form>
+            </div>
+
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+            <!-- KPIs resumen -->
+            <div class="row g-3 mb-4 sf-stagger">
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Trabajo generado sin liquidar</div>
+                            <div class="fs-4 fw-bold text-info" th:text="${'S/ ' + #numbers.formatDecimal(totalSinLiquidar, 1, 2)}"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Adelantos / Desc. por aplicar</div>
+                            <div class="fs-4 fw-bold text-warning" th:text="${'S/ ' + #numbers.formatDecimal(totalAdelantosPendientes, 1, 2)}"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card sf-kpi-card">
+                        <div class="card-body">
+                            <div class="small text-secondary">Saldo pendiente por pagar</div>
+                            <div class="fs-4 fw-bold text-danger" th:text="${'S/ ' + #numbers.formatDecimal(totalPorPagar, 1, 2)}"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 Formularios de operación -->
+            <div class="row g-4 mb-4">
+                <!-- 1. Registrar Trabajo / Destajo -->
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">1. Registrar Trabajo (Destajo / Jornal)</div>
+                        <div class="card-body">
+                            <form th:action="@{/pagos-trabajadores/trabajo}" method="post">
+                                <input type="hidden" name="trabajadorId" th:value="${trabajadorFiltro}">
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Trabajador</label>
+                                    <select name="idTrabajador" id="selTrabajadorDestajo" class="form-select form-select-sm" required onchange="filtrarTarifas()">
+                                        <option value="">-- Selecciona --</option>
+                                        <option th:each="t : ${trabajadoresActivos}" th:value="${t.idTrabajador}"
+                                                th:text="${t.nombreCompleto + ' (' + t.area.nombre + ')'}"></option>
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Tarifa activa</label>
+                                    <select name="idTarifa" id="selTarifaDestajo" class="form-select form-select-sm" required onchange="calcularDestajo()">
+                                        <option value="" data-monto="0">-- Selecciona trabajador primero --</option>
+                                        <option th:each="tar : ${tarifasActivas}"
+                                                th:value="${tar.idTarifa}"
+                                                th:attr="data-trabajador=${tar.trabajador.idTrabajador}, data-monto=${tar.monto}"
+                                                th:text="${tar.descripcionCorta}"></option>
+                                    </select>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Cantidad</label>
+                                        <input type="number" step="0.01" min="0.01" name="cantidad" id="inpCantidadDestajo"
+                                               class="form-control form-control-sm" placeholder="Ej. 8" required oninput="calcularDestajo()">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Fecha</label>
+                                        <input type="date" name="fechaTrabajo" class="form-control form-control-sm"
+                                               th:value="${hoy}" required>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="text" name="observacion" class="form-control form-control-sm"
+                                           placeholder="Ej. 8 docenas Runner X costura (opcional)">
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mb-3 px-2 py-1 rounded bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+                                    <span class="small text-secondary">Pago calculado:</span>
+                                    <span id="lblPagoCalculado" class="fw-bold text-success">S/ 0.00</span>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Registrar Producción</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Adelanto o Descuento -->
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">2. Adelanto o Descuento</div>
+                        <div class="card-body">
+                            <form th:action="@{/pagos-trabajadores/movimiento}" method="post">
+                                <input type="hidden" name="trabajadorId" th:value="${trabajadorFiltro}">
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Trabajador</label>
+                                    <select name="idTrabajador" class="form-select form-select-sm" required>
+                                        <option value="">-- Selecciona --</option>
+                                        <option th:each="t : ${trabajadoresActivos}" th:value="${t.idTrabajador}"
+                                                th:text="${t.nombreCompleto}"></option>
+                                    </select>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Tipo</label>
+                                        <select name="tipoMovimiento" class="form-select form-select-sm" required>
+                                            <option value="ADELANTO">Adelanto</option>
+                                            <option value="DESCUENTO">Descuento</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Monto (S/)</label>
+                                        <input type="number" step="0.01" min="0.01" name="monto"
+                                               class="form-control form-control-sm" placeholder="Ej. 100.00" required>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small text-secondary">Motivo</label>
+                                    <input type="text" name="motivo" class="form-control form-control-sm"
+                                           placeholder="Ej. Adelanto miércoles / daño material" maxlength="300">
+                                </div>
+                                <button type="submit" class="btn btn-outline-warning btn-sm w-100">Guardar Movimiento</button>
+                                <div class="form-text mt-2">
+                                    Quedará pendiente y se restará automáticamente cuando generes la liquidación.
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Generar Liquidación -->
+                <div class="col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">3. Generar Liquidación de Periodo</div>
+                        <div class="card-body">
+                            <form th:action="@{/pagos-trabajadores/liquidar}" method="post">
+                                <input type="hidden" name="trabajadorId" th:value="${trabajadorFiltro}">
+                                <div class="mb-2">
+                                    <label class="form-label small text-secondary">Trabajador</label>
+                                    <select name="idTrabajador" class="form-select form-select-sm" required>
+                                        <option value="">-- Selecciona --</option>
+                                        <option th:each="t : ${todosTrabajadores}" th:value="${t.idTrabajador}"
+                                                th:text="${t.nombreCompleto}"></option>
+                                    </select>
+                                </div>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Desde</label>
+                                        <input type="date" name="fechaInicio" class="form-control form-control-sm"
+                                               th:value="${lunesSemana}" required>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small text-secondary">Hasta</label>
+                                        <input type="date" name="fechaFin" class="form-control form-control-sm"
+                                               th:value="${hoy}" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-success btn-sm w-100">Cerrar y Generar Liquidación</button>
+                                <div class="form-text mt-2">
+                                    Suma todo el trabajo sin liquidar en esas fechas y resta los adelantos y descuentos pendientes.
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla de Liquidaciones y Abonos Parciales -->
+            <div class="card mb-4">
+                <div class="card-header fw-semibold">Liquidaciones y Pagos Parciales</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead>
+                        <tr>
+                            <th>Trabajador / Periodo</th>
+                            <th class="text-end">Bruto</th>
+                            <th class="text-end">Adel. / Desc.</th>
+                            <th class="text-end">Neto</th>
+                            <th class="text-end">Pagado</th>
+                            <th class="text-end">Saldo</th>
+                            <th class="text-center">Estado</th>
+                            <th>Registrar Pago / Abono</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(liquidaciones)}">
+                            <td colspan="8" class="text-center text-secondary py-3">Aún no hay liquidaciones generadas.</td>
+                        </tr>
+                        <tr th:each="l : ${liquidaciones}">
+                            <td>
+                                <div class="fw-semibold" th:text="${l.trabajador.nombreCompleto}"></div>
+                                <div class="small text-secondary"
+                                     th:text="${#temporals.format(l.fechaInicio, 'dd/MM/yyyy') + ' al ' + #temporals.format(l.fechaFin, 'dd/MM/yyyy')}"></div>
+                            </td>
+                            <td class="text-end small" th:text="${'S/ ' + #numbers.formatDecimal(l.montoBruto, 1, 2)}"></td>
+                            <td class="text-end small text-warning"
+                                th:text="${'- S/ ' + #numbers.formatDecimal(l.montoAdelantos.add(l.montoDescuentos), 1, 2)}"></td>
+                            <td class="text-end fw-semibold" th:text="${'S/ ' + #numbers.formatDecimal(l.montoNeto, 1, 2)}"></td>
+                            <td class="text-end text-success" th:text="${'S/ ' + #numbers.formatDecimal(l.totalPagado, 1, 2)}"></td>
+                            <td class="text-end fw-bold" th:classappend="${l.saldoPendiente > 0 ? 'text-danger' : ''}"
+                                th:text="${'S/ ' + #numbers.formatDecimal(l.saldoPendiente, 1, 2)}"></td>
+                            <td class="text-center">
+                                <span class="badge"
+                                      th:classappend="${l.estado == 'PAGADO' ? 'bg-success bg-opacity-25 text-success' : (l.estado == 'PARCIAL' ? 'bg-info bg-opacity-25 text-info' : 'bg-warning bg-opacity-25 text-warning')}"
+                                      th:text="${l.estado}"></span>
+                            </td>
+                            <td>
+                                <form th:if="${l.saldoPendiente > 0}" th:action="@{/pagos-trabajadores/abonar}" method="post" class="d-flex flex-wrap gap-1">
+                                    <input type="hidden" name="idLiquidacion" th:value="${l.idLiquidacion}">
+                                    <input type="hidden" name="trabajadorId" th:value="${trabajadorFiltro}">
+                                    <input type="number" step="0.01" min="0.01" th:max="${l.saldoPendiente}" name="monto"
+                                           class="form-control form-control-sm" style="width: 90px;" placeholder="S/" required>
+                                    <select name="metodoPago" class="form-select form-select-sm" style="width: 110px;">
+                                        <option value="EFECTIVO">Efectivo</option>
+                                        <option value="YAPE">Yape</option>
+                                        <option value="PLIN">Plin</option>
+                                        <option value="TRANSFERENCIA">Transf.</option>
+                                    </select>
+                                    <input type="text" name="referencia" class="form-control form-control-sm" style="width: 95px;" placeholder="Ref. opc.">
+                                    <button type="submit" class="btn btn-success btn-sm">Pagar</button>
+                                </form>
+                                <span th:if="${l.saldoPendiente == 0}" class="text-success small fw-semibold">Cancelada</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Registros de Trabajo y Adelantos/Pagos -->
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">Historial de Trabajo Registrado</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0 align-middle">
+                                <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Trabajador</th>
+                                    <th>Detalle</th>
+                                    <th class="text-end">Monto</th>
+                                    <th class="text-center">Liq.</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(trabajos)}">
+                                    <td colspan="5" class="text-center text-secondary py-3">Sin trabajos registrados.</td>
+                                </tr>
+                                <tr th:each="r : ${trabajos}">
+                                    <td class="small text-secondary" th:text="${#temporals.format(r.fecha, 'dd/MM/yyyy')}"></td>
+                                    <td class="small fw-semibold" th:text="${r.trabajador.nombreCompleto}"></td>
+                                    <td class="small">
+                                        <div th:text="${#numbers.formatDecimal(r.cantidad, 1, 2) + ' × ' + #strings.replace(r.unidadCalculo, '_', ' ') + ' (S/ ' + #numbers.formatDecimal(r.tarifa.monto, 1, 2) + ')'}"></div>
+                                        <div class="text-secondary" th:if="${r.observacion != null}" th:text="${r.observacion}"></div>
+                                    </td>
+                                    <td class="text-end fw-bold text-info" th:text="${'S/ ' + #numbers.formatDecimal(r.montoGenerado, 1, 2)}"></td>
+                                    <td class="text-center">
+                                        <span th:if="${r.liquidacion != null}" class="badge bg-success bg-opacity-25 text-success">Sí</span>
+                                        <span th:unless="${r.liquidacion != null}" class="badge bg-warning bg-opacity-25 text-warning">Pend.</span>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-6 d-flex flex-column gap-4">
+                    <div class="card">
+                        <div class="card-header fw-semibold">Adelantos y Descuentos</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0 align-middle">
+                                <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Trabajador</th>
+                                    <th>Tipo / Motivo</th>
+                                    <th class="text-end">Monto</th>
+                                    <th class="text-center">Aplicado</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(movimientos)}">
+                                    <td colspan="5" class="text-center text-secondary py-3">Sin adelantos ni descuentos.</td>
+                                </tr>
+                                <tr th:each="m : ${movimientos}">
+                                    <td class="small text-secondary" th:text="${#temporals.format(m.fecha, 'dd/MM/yyyy')}"></td>
+                                    <td class="small fw-semibold" th:text="${m.trabajador.nombreCompleto}"></td>
+                                    <td class="small">
+                                        <span class="fw-semibold" th:text="${m.tipoMovimiento}"></span>
+                                        <div class="text-secondary" th:text="${m.motivo}"></div>
+                                    </td>
+                                    <td class="text-end fw-bold text-warning" th:text="${'S/ ' + #numbers.formatDecimal(m.monto, 1, 2)}"></td>
+                                    <td class="text-center">
+                                        <span th:if="${m.aplicado}" class="badge bg-success bg-opacity-25 text-success">Sí</span>
+                                        <span th:unless="${m.aplicado}" class="badge bg-secondary bg-opacity-25 text-secondary">No</span>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header fw-semibold">Últimos Pagos Realizados</div>
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0 align-middle">
+                                <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Trabajador</th>
+                                    <th>Método / Ref.</th>
+                                    <th class="text-end">Monto</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(pagos)}">
+                                    <td colspan="4" class="text-center text-secondary py-3">Sin pagos registrados todavía.</td>
+                                </tr>
+                                <tr th:each="p : ${pagos}">
+                                    <td class="small text-secondary" th:text="${#temporals.format(p.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                                    <td class="small fw-semibold" th:text="${p.liquidacion.trabajador.nombreCompleto}"></td>
+                                    <td class="small" th:text="${p.metodoPago + (p.referencia != null ? ' • ' + p.referencia : '')}"></td>
+                                    <td class="text-end fw-bold text-success" th:text="${'S/ ' + #numbers.formatDecimal(p.monto, 1, 2)}"></td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    const selTarifa = document.getElementById('selTarifaDestajo');
+    const todasOpcionesTarifa = Array.from(selTarifa.querySelectorAll('option[data-trabajador]'));
+
+    function filtrarTarifas() {
+        const idTrab = document.getElementById('selTrabajadorDestajo').value;
+        selTarifa.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.setAttribute('data-monto', '0');
+
+        const filtradas = todasOpcionesTarifa.filter(opt => opt.getAttribute('data-trabajador') === idTrab);
+        if (!idTrab) {
+            placeholder.textContent = '-- Selecciona trabajador primero --';
+            selTarifa.appendChild(placeholder);
+        } else if (filtradas.length === 0) {
+            placeholder.textContent = 'Sin tarifa activa (configúrala en Trabajadores)';
+            selTarifa.appendChild(placeholder);
+        } else {
+            placeholder.textContent = '-- Selecciona tarifa --';
+            selTarifa.appendChild(placeholder);
+            filtradas.forEach(opt => selTarifa.appendChild(opt.cloneNode(true)));
+            if (filtradas.length === 1) {
+                selTarifa.selectedIndex = 1;
+            }
+        }
+        calcularDestajo();
+    }
+
+    function calcularDestajo() {
+        const opcion = selTarifa.options[selTarifa.selectedIndex];
+        const tarifa = parseFloat(opcion ? (opcion.getAttribute('data-monto') || '0') : '0');
+        const cant = parseFloat(document.getElementById('inpCantidadDestajo').value || '0');
+        const total = tarifa * cant;
+        document.getElementById('lblPagoCalculado').textContent = 'S/ ' + total.toFixed(2);
+    }
+
+    filtrarTarifas();
+</script>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

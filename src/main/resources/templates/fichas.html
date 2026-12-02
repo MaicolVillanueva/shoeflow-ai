@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es" data-bs-theme="dark">
+<head th:replace="~{fragments/layout :: head('Fichas Técnicas')}"></head>
+<body>
+<div class="sf-wrapper">
+    <div th:replace="~{fragments/layout :: sidebar('fichas')}"></div>
+
+    <div class="sf-main">
+        <header th:replace="~{fragments/layout :: topbar('Fichas Técnicas (Recetas de Fabricación)')}"></header>
+
+        <main class="sf-content">
+            <div th:if="${exito}" class="alert alert-success" th:text="${exito}"></div>
+            <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+            <div class="row g-4 mb-4">
+                <!-- 1. CREAR / NUEVA VERSIÓN DE FICHA TÉCNICA -->
+                <div class="col-lg-7">
+                    <div class="card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold"
+                                  th:text="${fichaBase != null ? 'Nueva Versión basada en ' + fichaBase.modelo.nombre + ' (v' + fichaBase.version + ')' : '1. Definir Receta de Materiales por Par'}"></span>
+                            <a th:if="${fichaBase != null}" th:href="@{/fichas}" class="btn btn-outline-secondary btn-sm py-0">Limpiar</a>
+                        </div>
+                        <div class="card-body">
+                            <form th:action="@{/fichas/guardar}" method="post">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-5">
+                                        <label class="form-label small text-secondary">Modelo de zapatilla</label>
+                                        <select name="idModelo" class="form-select form-select-sm" required>
+                                            <option value="">-- Selecciona modelo --</option>
+                                            <option th:each="m : ${modelos}" th:value="${m.idModelo}"
+                                                    th:selected="${fichaBase != null and fichaBase.modelo.idModelo == m.idModelo}"
+                                                    th:text="${m.codigo + ' - ' + m.nombre + ' (P. Base: S/ ' + #numbers.formatDecimal(m.precioBase, 1, 2) + ')'}"></option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-7">
+                                        <label class="form-label small text-secondary">Observación de esta versión (opcional)</label>
+                                        <input type="text" name="observacion" class="form-control form-control-sm"
+                                               th:value="${fichaBase != null ? fichaBase.observacion : ''}"
+                                               placeholder="Ej. Cambio a suela liviana o ajuste de pegamento" maxlength="500">
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive mb-2">
+                                    <table class="table table-sm align-middle mb-0">
+                                        <thead>
+                                        <tr>
+                                            <th style="width: 52%">Material</th>
+                                            <th style="width: 24%">Consumo por 1 par</th>
+                                            <th style="width: 18%" class="text-end">Costo / par</th>
+                                            <th style="width: 6%"></th>
+                                        </tr>
+                                        </thead>
+                                        <tbody id="tbodyFicha">
+                                        <!-- Si se está clonando una ficha existente -->
+                                        <th:block th:if="${fichaBase != null}">
+                                            <tr th:each="det : ${fichaBase.detalles}" class="fila-detalle">
+                                                <td>
+                                                    <select name="materialIds" class="form-select form-select-sm sel-mat-ficha" required onchange="recalcularFicha()">
+                                                        <option value="" data-costo="0">-- Selecciona material --</option>
+                                                        <option th:each="mat : ${materiales}" th:value="${mat.idMaterial}"
+                                                                th:selected="${mat.idMaterial == det.material.idMaterial}"
+                                                                th:attr="data-costo=${mat.costoPromedio}"
+                                                                th:text="${mat.codigo + ' - ' + mat.nombre + ' (' + mat.unidad.abreviatura + ')'}"></option>
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    <input type="number" step="0.0001" min="0.0001" name="cantidadesPorPar"
+                                                           th:value="${det.cantidadPorPar}"
+                                                           class="form-control form-control-sm inp-cant-ficha" required oninput="recalcularFicha()">
+                                                </td>
+                                                <td class="text-end small fw-semibold cel-costo-ficha">S/ 0.00</td>
+                                                <td class="text-end">
+                                                    <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="quitarFilaFicha(this)">×</button>
+                                                </td>
+                                            </tr>
+                                        </th:block>
+
+                                        <!-- Fila vacía por defecto -->
+                                        <tr th:if="${fichaBase == null}" class="fila-detalle">
+                                            <td>
+                                                <select name="materialIds" class="form-select form-select-sm sel-mat-ficha" required onchange="recalcularFicha()">
+                                                    <option value="" data-costo="0">-- Selecciona material --</option>
+                                                    <option th:each="mat : ${materiales}" th:value="${mat.idMaterial}"
+                                                            th:attr="data-costo=${mat.costoPromedio}"
+                                                            th:text="${mat.codigo + ' - ' + mat.nombre + ' (' + mat.unidad.abreviatura + ')'}"></option>
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <input type="number" step="0.0001" min="0.0001" name="cantidadesPorPar" value="1"
+                                                       class="form-control form-control-sm inp-cant-ficha" required oninput="recalcularFicha()">
+                                            </td>
+                                            <td class="text-end small fw-semibold cel-costo-ficha">S/ 0.00</td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-danger btn-sm py-0" onclick="quitarFilaFicha(this)">×</button>
+                                            </td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                                    <button type="button" class="btn btn-outline-info btn-sm" onclick="agregarFilaFicha()">+ Agregar material</button>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <span class="small">Costo materiales / par: <strong id="costoParFicha" class="text-success fs-6">S/ 0.00</strong></span>
+                                        <button type="submit" class="btn btn-primary btn-sm">Guardar Ficha Activa</button>
+                                    </div>
+                                </div>
+                                <div class="form-text mt-2">
+                                    Si el modelo ya tenía ficha, se creará automáticamente una nueva versión y la anterior quedará guardada en el historial.
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. CALCULADORA AUTOMÁTICA DE MATERIALES (HU-14) -->
+                <div class="col-lg-5">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold">2. Calculadora de Materiales y Stock</div>
+                        <div class="card-body">
+                            <form th:action="@{/fichas}" method="get" class="row g-2 mb-3">
+                                <div class="col-7">
+                                    <label class="form-label small text-secondary">Modelo con ficha activa</label>
+                                    <select name="simModeloId" class="form-select form-select-sm" required>
+                                        <option value="">-- Selecciona --</option>
+                                        <option th:each="fa : ${fichasActivas}" th:value="${fa.modelo.idModelo}"
+                                                th:selected="${simModeloId == fa.modelo.idModelo}"
+                                                th:text="${fa.modelo.nombre + ' (v' + fa.version + ')'}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-5">
+                                    <label class="form-label small text-secondary">Pares a fabricar</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" min="1" name="simPares" th:value="${simPares}" class="form-control" required>
+                                        <button type="submit" class="btn btn-success">Calcular</button>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <div th:if="${errorSimulacion != null}" class="alert alert-warning py-2 small" th:text="${errorSimulacion}"></div>
+
+                            <div th:if="${simulacion == null and errorSimulacion == null}" class="text-secondary small text-center py-4">
+                                Elige un modelo y una cantidad de pares para comprobar si tu almacén alcanza o cuánto falta comprar.
+                            </div>
+
+                            <div th:if="${simulacion != null}">
+                                <div class="p-3 rounded mb-3 border"
+                                     th:classappend="${simulacion.completo ? 'bg-success bg-opacity-10 border-success border-opacity-50' : 'bg-warning bg-opacity-10 border-warning border-opacity-50'}">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <strong th:text="${simulacion.ficha.modelo.nombre + ' — ' + simulacion.paresObjetivo + ' pares'}"></strong>
+                                        <span class="badge"
+                                              th:classappend="${simulacion.completo ? 'bg-success' : 'bg-warning text-dark'}"
+                                              th:text="${simulacion.completo ? 'Stock completo' : 'Producción parcial'}"></span>
+                                    </div>
+                                    <div class="small">
+                                        Máximo fabricable hoy: <strong class="text-info" th:text="${simulacion.maxParesPosibles + ' pares'}"></strong>
+                                        <span th:if="${!simulacion.completo}">
+                                            • Quedarían <strong class="text-danger" th:text="${simulacion.paresPendientes + ' pares'}"></strong> pendientes
+                                            (limita: <strong th:text="${simulacion.materialLimitante}"></strong>).
+                                        </span>
+                                    </div>
+                                    <div class="small text-secondary mt-1">
+                                        Costo estimado total de insumos:
+                                        <strong class="text-light" th:text="${'S/ ' + #numbers.formatDecimal(simulacion.costoTotalEstimado, 1, 2)}"></strong>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0 align-middle">
+                                        <thead>
+                                        <tr>
+                                            <th>Material</th>
+                                            <th class="text-end">Necesario</th>
+                                            <th class="text-end">En stock</th>
+                                            <th class="text-end">Faltante</th>
+                                        </tr>
+                                        </thead>
+                                        <tbody>
+                                        <tr th:each="ls : ${simulacion.lineas}">
+                                            <td class="small">
+                                                <div class="fw-semibold" th:text="${ls.material.nombre}"></div>
+                                                <div class="text-secondary" th:text="${#numbers.formatDecimal(ls.cantidadPorPar, 1, 2) + ' ' + ls.material.unidad.abreviatura + '/par'}"></div>
+                                            </td>
+                                            <td class="text-end small" th:text="${#numbers.formatDecimal(ls.requerido, 1, 2)}"></td>
+                                            <td class="text-end small" th:text="${#numbers.formatDecimal(ls.disponible, 1, 2)}"></td>
+                                            <td class="text-end small fw-bold"
+                                                th:classappend="${ls.suficiente ? 'text-success' : 'text-danger'}"
+                                                th:text="${ls.suficiente ? 'OK' : #numbers.formatDecimal(ls.faltante, 1, 2) + ' ' + ls.material.unidad.abreviatura}"></td>
+                                        </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LISTADO DE FICHAS TÉCNICAS (ACTIVAS E HISTÓRICAS) -->
+            <div class="card">
+                <div class="card-header fw-semibold">Fichas Técnicas Registradas (Activas e Historial de Versiones)</div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead>
+                        <tr>
+                            <th>Modelo</th>
+                            <th class="text-center">Versión</th>
+                            <th>Receta (Consumo por 1 par)</th>
+                            <th class="text-end">Costo Mat. / Par</th>
+                            <th class="text-end">Precio Base</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-end">Acción</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(fichas)}">
+                            <td colspan="7" class="text-center text-secondary py-3">Aún no has creado ninguna ficha técnica.</td>
+                        </tr>
+                        <tr th:each="f : ${fichas}" th:classappend="${!f.estado ? 'opacity-50' : ''}">
+                            <td>
+                                <div class="fw-semibold" th:text="${f.modelo.codigo + ' - ' + f.modelo.nombre}"></div>
+                                <div class="small text-secondary" th:text="${f.observacion}"></div>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-info bg-opacity-25 text-info" th:text="${'v' + f.version}"></span>
+                                <div class="small text-secondary mt-1" th:text="${#temporals.format(f.fechaCreacion, 'dd/MM/yyyy')}"></div>
+                            </td>
+                            <td class="small">
+                                <div th:each="d : ${f.detalles}">
+                                    • <span class="fw-semibold" th:text="${d.material.nombre}"></span>:
+                                    <span class="text-info" th:text="${#numbers.formatDecimal(d.cantidadPorPar, 1, 2) + ' ' + d.material.unidad.abreviatura}"></span>
+                                </div>
+                            </td>
+                            <td class="text-end fw-bold text-warning" th:text="${'S/ ' + #numbers.formatDecimal(f.costoMaterialesPorPar, 1, 2)}"></td>
+                            <td class="text-end small">
+                                <div th:text="${'S/ ' + #numbers.formatDecimal(f.modelo.precioBase, 1, 2)}"></div>
+                                <div class="text-success" th:text="${'Margen: S/ ' + #numbers.formatDecimal(f.margenBrutoEstimado, 1, 2)}"></div>
+                            </td>
+                            <td class="text-center">
+                                <span th:if="${f.estado}" class="badge bg-success bg-opacity-25 text-success">Activa</span>
+                                <span th:unless="${f.estado}" class="badge bg-secondary bg-opacity-25 text-secondary">Histórica</span>
+                            </td>
+                            <td class="text-end">
+                                <a th:href="@{/fichas(baseFichaId=${f.idFicha})}" class="btn btn-outline-info btn-sm py-0">Nueva versión</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    function recalcularFicha() {
+        let totalPar = 0;
+        document.querySelectorAll('#tbodyFicha tr').forEach(fila => {
+            const sel = fila.querySelector('.sel-mat-ficha');
+            const opcion = sel.options[sel.selectedIndex];
+            const costo = parseFloat(opcion ? (opcion.getAttribute('data-costo') || '0') : '0');
+            const cant = parseFloat(fila.querySelector('.inp-cant-ficha').value || '0');
+            const sub = costo * cant;
+            fila.querySelector('.cel-costo-ficha').textContent = 'S/ ' + sub.toFixed(2);
+            totalPar += sub;
+        });
+        document.getElementById('costoParFicha').textContent = 'S/ ' + totalPar.toFixed(2);
+    }
+
+    function agregarFilaFicha() {
+        const tbody = document.getElementById('tbodyFicha');
+        const nueva = tbody.querySelector('tr').cloneNode(true);
+        nueva.querySelector('.sel-mat-ficha').selectedIndex = 0;
+        nueva.querySelector('.inp-cant-ficha').value = 1;
+        nueva.querySelector('.cel-costo-ficha').textContent = 'S/ 0.00';
+        tbody.appendChild(nueva);
+    }
+
+    function quitarFilaFicha(btn) {
+        const tbody = document.getElementById('tbodyFicha');
+        if (tbody.querySelectorAll('tr').length > 1) {
+            btn.closest('tr').remove();
+            recalcularFicha();
+        }
+    }
+
+    recalcularFicha();
+</script>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>
