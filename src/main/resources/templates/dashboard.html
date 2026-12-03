@@ -62,7 +62,7 @@
     <div th:replace="~{fragments/layout :: sidebar('dashboard')}"></div>
 
     <div class="sf-main">
-        <header th:replace="~{fragments/layout :: topbar('Panel Principal del Taller')}"></header>
+        <header th:replace="~{fragments/layout :: topbar('Resumen del Taller')}"></header>
 
         <main class="sf-content">
             <!-- 1. BIENVENIDA Y ACCESOS RÁPIDOS -->
@@ -73,11 +73,11 @@
                             Hola, <span class="text-warning" th:text="${usuarioActual != null ? usuarioActual : 'Admin'}">Admin</span> 👋
                         </h4>
                         <div class="small text-secondary">
-                            Resumen en vivo de tu taller. Elige una acción rápida o revisa tus indicadores abajo.
+                            Aquí puedes revisar cómo va tu negocio y acceder a las tareas más importantes.
                         </div>
                     </div>
                     <a th:href="@{/asistente}" class="btn btn-primary btn-sm px-3 d-flex align-items-center gap-2">
-                        <i class="bi bi-robot"></i> Preguntar a ShoeFlow AI
+                        <i class="bi bi-robot"></i> Consultar al asistente IA
                     </a>
                 </div>
 
@@ -88,8 +88,8 @@
                                 <i class="bi bi-bag-plus-fill"></i>
                             </div>
                             <div class="lh-sm">
-                                <div class="fw-semibold small">Nueva Venta</div>
-                                <div class="text-secondary" style="font-size: 0.72rem;">Facturar y descontar stock</div>
+                                <div class="fw-semibold small">Registrar una venta</div>
+                                <div class="text-secondary" style="font-size: 0.72rem;">Registrar la venta y actualizar el stock</div>
                             </div>
                         </a>
                     </div>
@@ -99,7 +99,7 @@
                                 <i class="bi bi-clipboard2-plus-fill"></i>
                             </div>
                             <div class="lh-sm">
-                                <div class="fw-semibold small">Ver Pedidos</div>
+                                <div class="fw-semibold small">Consultar pedidos</div>
                                 <div class="text-secondary" style="font-size: 0.72rem;" th:text="${totalPedidosActivos + ' activo(s) hoy'}">0 activos</div>
                             </div>
                         </a>
@@ -110,7 +110,7 @@
                                 <i class="bi bi-gear-wide-connected"></i>
                             </div>
                             <div class="lh-sm">
-                                <div class="fw-semibold small">Producción</div>
+                                <div class="fw-semibold small">Fabricación</div>
                                 <div class="text-secondary" style="font-size: 0.72rem;" th:text="${lotesEnTaller + ' lote(s) en taller'}">0 lotes</div>
                             </div>
                         </a>
@@ -121,7 +121,7 @@
                                 <i class="bi bi-wallet2"></i>
                             </div>
                             <div class="lh-sm">
-                                <div class="fw-semibold small">Cobranzas</div>
+                                <div class="fw-semibold small">Cobros pendientes</div>
                                 <div class="text-secondary" style="font-size: 0.72rem;" th:text="${ventasConSaldo + ' cuenta(s) con saldo'}">0 cuentas</div>
                             </div>
                         </a>
@@ -135,7 +135,7 @@
                     <div class="card sf-kpi-card h-100">
                         <div class="card-body d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="small text-secondary mb-1">Ventas del Mes</div>
+                                <div class="small text-secondary mb-1">Total vendido este mes</div>
                                 <div class="fs-4 fw-bold text-success" th:text="${'S/ ' + #numbers.formatDecimal(resumen.ventasMes, 1, 2)}">S/ 0.00</div>
                                 <div class="small text-secondary mt-1">
                                     <i class="bi bi-check2-circle text-success me-1"></i>
@@ -153,11 +153,11 @@
                     <div class="card sf-kpi-card h-100">
                         <div class="card-body d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="small text-secondary mb-1">Por Cobrar (Clientes)</div>
+                                <div class="small text-secondary mb-1">Dinero pendiente de cobrar</div>
                                 <div class="fs-4 fw-bold text-warning" th:text="${'S/ ' + #numbers.formatDecimal(resumen.totalPorCobrar, 1, 2)}">S/ 0.00</div>
                                 <div class="small text-secondary mt-1">
                                     <a th:href="@{/cobranzas}" class="text-decoration-none text-warning"
-                                       th:text="${ventasConSaldo + ' venta(s) pendiente(s) →'}">Ver</a>
+                                       th:text="${ventasConSaldo + ' Venta(s) por cobrar →'}">Ver</a>
                                 </div>
                             </div>
                             <div class="sf-kpi-icon bg-warning bg-opacity-25 text-warning">
@@ -171,13 +171,13 @@
                     <div class="card sf-kpi-card h-100">
                         <div class="card-body d-flex justify-content-between align-items-start">
                             <div>
-                                <div class="small text-secondary mb-1">Taller y Calidad</div>
+                                <div class="small text-secondary mb-1">Producción en el taller</div>
                                 <div class="fs-4 fw-bold text-info" th:text="${lotesEnTaller + ' lotes'}">0 lotes</div>
                                 <div class="small text-secondary mt-1">
                                     <span th:if="${lotesEnCalidad > 0}" class="text-warning fw-semibold"
-                                          th:text="${lotesEnCalidad + ' esperando calidad'}"></span>
+                                          th:text="${lotesEnCalidad + ' Lote(s) por revisar'}"></span>
                                     <span th:if="${lotesEnCalidad == 0}"
-                                          th:text="${'Calidad aprobada: ' + resumen.tasaCalidad + '%'}"></span>
+                                          th:text="${'Productos aprobados: ' + resumen.tasaCalidad + '%'}"></span>
                                 </div>
                             </div>
                             <div class="sf-kpi-icon bg-info bg-opacity-25 text-info">
@@ -195,8 +195,8 @@
                                 <div class="fs-4 fw-bold text-white" th:text="${paresEnStock + ' pares'}">0 pares</div>
                                 <div class="small mt-1">
                                     <span th:if="${alertasStockBajo > 0}" class="text-danger fw-semibold"
-                                          th:text="${alertasStockBajo + ' talla(s) en stock bajo'}"></span>
-                                    <span th:if="${alertasStockBajo == 0}" class="text-success">Stock saludable</span>
+                                          th:text="${alertasStockBajo + ' Talla(s) con poco stock'}"></span>
+                                    <span th:if="${alertasStockBajo == 0}" class="text-success">Stock suficiente</span>
                                 </div>
                             </div>
                             <div class="sf-kpi-icon bg-secondary bg-opacity-25 text-light">
@@ -212,7 +212,7 @@
                 <div class="col-lg-7">
                     <div class="card h-100">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold">Ventas de los Últimos 7 Días</span>
+                            <span class="fw-semibold">Ventas de esta semana</span>
                             <a th:href="@{/reportes}" class="small text-warning text-decoration-none">Ver reportes →</a>
                         </div>
                         <div class="card-body">
@@ -224,22 +224,22 @@
                 <div class="col-lg-5">
                     <div class="card h-100">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold">Meta Comercial del Mes</span>
-                            <a th:href="@{/metas}" class="small text-warning text-decoration-none">Configurar →</a>
+                            <span class="fw-semibold">Objetivo de ventas del mes</span>
+                            <a th:href="@{/metas}" class="small text-warning text-decoration-none">Configurar objetivo →</a>
                         </div>
                         <div class="card-body d-flex flex-column justify-content-between">
                             <div th:if="${!metaMes.tieneMeta}" class="text-center py-4">
                                 <i class="bi bi-bullseye fs-1 text-warning opacity-75 d-block mb-2"></i>
-                                <div class="fw-semibold mb-1">Sin meta configurada este mes</div>
-                                <div class="small text-secondary mb-3">Define cuántos pares o soles quieres vender para seguir tu ritmo diario.</div>
-                                <a th:href="@{/metas}" class="btn btn-primary btn-sm">Definir Meta del Mes</a>
+                                <div class="fw-semibold mb-1">Todavía no has definido un objetivo</div>
+                                <div class="small text-secondary mb-3">Establece cuántos pares o cuánto dinero deseas vender este mes.</div>
+                                <a th:href="@{/metas}" class="btn btn-primary btn-sm">Establecer objetivo mensual</a>
                             </div>
 
                             <div th:if="${metaMes.tieneMeta}">
                                 <!-- Barra Pares -->
                                 <div class="mb-3">
                                     <div class="d-flex justify-content-between small mb-1">
-                                        <span class="text-secondary">Pares vendidos</span>
+                                        <span class="text-secondary">Pares vendidos este mes</span>
                                         <span>
                                             <strong class="text-warning" th:text="${metaMes.paresVendidos}">0</strong>
                                             <span class="text-secondary" th:text="${' / ' + metaMes.metaPares + ' (' + metaMes.pctPares + '%)'}"></span>
@@ -267,7 +267,7 @@
                                 <!-- Ritmo diario -->
                                 <div class="sf-mini-row d-flex justify-content-between align-items-center mt-3">
                                     <div>
-                                        <div class="small text-secondary">Ritmo necesario desde hoy</div>
+                                        <div class="small text-secondary">Lo que falta vender por día</div>
                                         <div class="fw-bold text-white">
                                             <span class="text-warning" th:text="${metaMes.nuevaDiariaPares + ' pares/día'}"></span>
                                             <span class="text-secondary mx-1">•</span>
@@ -290,14 +290,14 @@
                 <div class="col-lg-6">
                     <div class="card h-100">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold"><i class="bi bi-bell-fill text-warning me-2"></i>¿Qué requiere tu atención?</span>
-                            <span class="badge bg-secondary bg-opacity-25 text-light" th:text="${#lists.size(resumen.alertas) + ' aviso(s)'}"></span>
+                            <span class="fw-semibold"><i class="bi bi-bell-fill text-warning me-2"></i>Avisos importantes</span>
+                            <span class="badge bg-secondary bg-opacity-25 text-light" th:text="${#lists.size(resumen.alertas) + ' aviso(s) pendiente(s)'}"></span>
                         </div>
                         <div class="card-body d-flex flex-column gap-2">
                             <div th:if="${#lists.isEmpty(resumen.alertas)}" class="text-center py-4">
                                 <i class="bi bi-check-circle-fill fs-2 text-success d-block mb-2"></i>
-                                <div class="fw-semibold">Todo está bajo control</div>
-                                <div class="small text-secondary">No hay cobranzas vencidas ni materiales críticos en este momento.</div>
+                                <div class="fw-semibold">No tienes avisos pendientes</div>
+                                <div class="small text-secondary">No hay cobros atrasados ni materiales con stock crítico.</div>
                             </div>
 
                             <div th:each="alerta : ${resumen.alertas}" class="sf-mini-row d-flex justify-content-between align-items-center gap-3">
@@ -318,8 +318,8 @@
                 <div class="col-lg-6">
                     <div class="card h-100">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold"><i class="bi bi-clipboard-check text-warning me-2"></i>Últimos Pedidos Activos</span>
-                            <a th:href="@{/pedidos}" class="small text-warning text-decoration-none">Ver todos →</a>
+                            <span class="fw-semibold"><i class="bi bi-clipboard-check text-warning me-2"></i>Pedidos recientes pendientes</span>
+                            <a th:href="@{/pedidos}" class="small text-warning text-decoration-none">Ver todos los pedidos →</a>
                         </div>
                         <div class="card-body d-flex flex-column gap-2">
                             <div th:if="${#lists.isEmpty(ultimosPedidos)}" class="text-center py-4 text-secondary small">
@@ -337,12 +337,12 @@
                                         <span class="mx-1">•</span>
                                         <span th:text="${#strings.replace(ped.estado, '_', ' ')}"></span>
                                         <span th:if="${ped.fechaEntregaEstimada != null}"
-                                              th:text="${' • Entrega: ' + #temporals.format(ped.fechaEntregaEstimada, 'dd/MM')}"></span>
+                                              th:text="${' • Fecha de entrega: ' + #temporals.format(ped.fechaEntregaEstimada, 'dd/MM')}"></span>
                                     </div>
                                 </div>
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="fw-bold text-success small" th:text="${'S/ ' + #numbers.formatDecimal(ped.total, 1, 2)}"></span>
-                                    <a th:href="@{/ventas(pedidoId=${ped.idPedido})}" class="btn btn-success btn-sm py-0 px-2">Vender</a>
+                                    <a th:href="@{/ventas(pedidoId=${ped.idPedido})}" class="btn btn-success btn-sm py-0 px-2">Registrar venta</a>
                                 </div>
                             </div>
                         </div>

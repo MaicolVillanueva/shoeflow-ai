@@ -6,7 +6,7 @@
     <div th:replace="~{fragments/layout :: sidebar('fichas')}"></div>
 
     <div class="sf-main">
-        <header th:replace="~{fragments/layout :: topbar('Recetas de Fabricación y Costos por Par')}"></header>
+        <header th:replace="~{fragments/layout :: topbar('Materiales necesarios y costo para fabricar un par de zapatillas')}"></header>
 
         <main class="sf-content"
               th:with="mostrarCalc=${simulacion != null or errorSimulacion != null}">
@@ -33,7 +33,7 @@
             <!-- BARRA SUPERIOR -->
             <div class="sf-orders-header">
                 <div class="d-flex align-items-center gap-3">
-                    <h4 class="mb-0 fw-bold">Recetas y Costos</h4>
+                    <h4 class="mb-0 fw-bold">Consulta los materiales y cuánto cuesta fabricar cada par</h4>
                     <span class="sf-total-pill">
                         <strong class="text-light" id="cntRecVisibles" th:text="${#lists.size(fichas)}">0</strong> recetas
                     </span>

@@ -32,57 +32,57 @@
         </div>
 
         <nav class="sf-nav">
-            <div class="sf-nav-group">Resumen</div>
+            <div class="sf-nav-group">Panel principal</div>
             <a th:href="@{/dashboard}" class="sf-nav-link" th:classappend="${activo == 'dashboard' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-house-door"></i><span>Inicio</span></span>
+                <span class="sf-nav-left"><i class="bi bi-house-door"></i><span>Panel Principal</span></span>
             </a>
 
-            <div class="sf-nav-group">Ventas y Clientes</div>
+            <div class="sf-nav-group">Clientes y ventas</div>
             <a th:href="@{/catalogo}" class="sf-nav-link" th:classappend="${activo == 'catalogo' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-grid"></i><span>Catálogo y Stock</span></span>
+                <span class="sf-nav-left"><i class="bi bi-grid"></i><span>Modelos y Stock</span></span>
             </a>
             <a th:href="@{/clientes}" class="sf-nav-link" th:classappend="${activo == 'clientes' ? 'active' : ''}">
                 <span class="sf-nav-left"><i class="bi bi-people"></i><span>Clientes</span></span>
             </a>
             <a th:href="@{/pedidos}" class="sf-nav-link" th:classappend="${activo == 'pedidos' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-clipboard-check"></i><span>Pedidos</span></span>
+                <span class="sf-nav-left"><i class="bi bi-clipboard-check"></i><span>Pedidos de Clientes</span></span>
                 <span th:if="${badgePedidos != null and badgePedidos > 0}" class="sf-nav-badge-new" th:text="${badgePedidos}"></span>
             </a>
             <a th:href="@{/ventas}" class="sf-nav-link" th:classappend="${activo == 'ventas' ? 'active' : ''}">
                 <span class="sf-nav-left"><i class="bi bi-bag-check"></i><span>Ventas</span></span>
             </a>
             <a th:href="@{/cobranzas}" class="sf-nav-link" th:classappend="${activo == 'cobranzas' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-wallet2"></i><span>Cobranzas</span></span>
+                <span class="sf-nav-left"><i class="bi bi-wallet2"></i><span>Cobros y Deudas</span></span>
                 <span th:if="${badgeDeudas != null and badgeDeudas > 0}" class="sf-nav-badge-debt">
                     <i class="bi bi-exclamation-triangle-fill me-1"></i><span th:text="${badgeDeudas}"></span>
                 </span>
             </a>
 
-            <div class="sf-nav-group">Taller y Producción</div>
+            <div class="sf-nav-group">Fabricación y almacén</div>
             <a th:href="@{/materiales}" class="sf-nav-link" th:classappend="${activo == 'materiales' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-layers"></i><span>Materiales</span></span>
+                <span class="sf-nav-left"><i class="bi bi-layers"></i><span>Materiales e Insumos</span></span>
             </a>
             <a th:href="@{/compras}" class="sf-nav-link" th:classappend="${activo == 'compras' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-cart-plus"></i><span>Compras</span></span>
+                <span class="sf-nav-left"><i class="bi bi-cart-plus"></i><span>Compras a Proveedores</span></span>
             </a>
             <a th:href="@{/fichas}" class="sf-nav-link" th:classappend="${activo == 'fichas' ? 'active' : ''}">
                 <span class="sf-nav-left"><i class="bi bi-file-earmark-ruled"></i><span>Costeo por Par</span></span>
             </a>
             <a th:href="@{/produccion}" class="sf-nav-link" th:classappend="${activo == 'produccion' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-gear-wide-connected"></i><span>Producción</span></span>
+                <span class="sf-nav-left"><i class="bi bi-gear-wide-connected"></i><span>Fabricación de Zapatillas</span></span>
             </a>
 
-            <div class="sf-nav-group">Personal</div>
+            <div class="sf-nav-group">Personal y pagos</div>
             <a th:href="@{/trabajadores}" class="sf-nav-link" th:classappend="${activo == 'trabajadores' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-person-badge"></i><span>Trabajadores</span></span>
+                <span class="sf-nav-left"><i class="bi bi-person-badge"></i><span>Personal del Taller</span></span>
             </a>
             <a th:href="@{/pagos-trabajadores}" class="sf-nav-link" th:classappend="${activo == 'pagos-trabajadores' ? 'active' : ''}">
                 <span class="sf-nav-left"><i class="bi bi-cash-stack"></i><span>Destajo y Pagos</span></span>
             </a>
 
-            <div class="sf-nav-group">Gestión e IA</div>
+            <div class="sf-nav-group">Administración e inteligencia artificial</div>
             <a th:href="@{/metas}" class="sf-nav-link" th:classappend="${activo == 'metas' ? 'active' : ''}">
-                <span class="sf-nav-left"><i class="bi bi-bullseye"></i><span>Metas</span></span>
+                <span class="sf-nav-left"><i class="bi bi-bullseye"></i><span>Objetivos de Venta</span></span>
             </a>
             <a th:href="@{/reportes}" class="sf-nav-link" th:classappend="${activo == 'reportes' ? 'active' : ''}">
                 <span class="sf-nav-left"><i class="bi bi-bar-chart-line"></i><span>Reportes</span></span>
