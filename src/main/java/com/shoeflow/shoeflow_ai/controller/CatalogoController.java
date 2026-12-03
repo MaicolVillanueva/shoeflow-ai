@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Controller
 @RequestMapping("/catalogo")
@@ -26,8 +27,23 @@ public class CatalogoController {
         model.addAttribute("tallas", catalogoService.listarTallasActivas());
         model.addAttribute("colores", catalogoService.listarColoresActivos());
         model.addAttribute("inventarios", catalogoService.listarInventario());
+        model.addAttribute("matrices", catalogoService.construirMatricesPorModelo());
         model.addAttribute("movimientos", catalogoService.listarUltimosMovimientos());
         return "catalogo";
+    }
+
+    @PostMapping("/tallas")
+    public String crearTallas(@RequestParam(required = false) String nombre,
+                              @RequestParam(required = false) Integer rangoDesde,
+                              @RequestParam(required = false) Integer rangoHasta,
+                              RedirectAttributes ra) {
+        try {
+            String msg = catalogoService.crearTallas(nombre, rangoDesde, rangoHasta);
+            ra.addFlashAttribute("exito", msg);
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/catalogo";
     }
 
     @PostMapping("/colores")
@@ -63,17 +79,21 @@ public class CatalogoController {
     }
 
     @PostMapping("/variantes")
-    public String crearVariante(@RequestParam Integer idModelo,
-                                @RequestParam Integer idTalla,
-                                @RequestParam Integer idColor,
-                                @RequestParam(required = false) String codigoSku,
-                                @RequestParam(required = false) BigDecimal precioVenta,
-                                @RequestParam(defaultValue = "5") Integer stockMinimo,
-                                @RequestParam(required = false) MultipartFile imagen,
-                                RedirectAttributes ra) {
+    public String crearVariantes(@RequestParam Integer idModelo,
+                                 @RequestParam(name = "tallaIds", required = false) List<Integer> tallaIds,
+                                 @RequestParam Integer idColor,
+                                 @RequestParam(required = false) String codigoSku,
+                                 @RequestParam(required = false) BigDecimal precioVenta,
+                                 @RequestParam(defaultValue = "5") Integer stockMinimo,
+                                 @RequestParam(defaultValue = "0") Integer stockInicial,
+                                 @RequestParam(required = false) MultipartFile imagen,
+                                 Authentication auth,
+                                 RedirectAttributes ra) {
         try {
-            catalogoService.crearVariante(idModelo, idTalla, idColor, codigoSku, precioVenta, stockMinimo, imagen);
-            ra.addFlashAttribute("exito", "Variante creada y lista en inventario.");
+            String usuario = auth != null ? auth.getName() : null;
+            String msg = catalogoService.crearVariantes(
+                    idModelo, tallaIds, idColor, codigoSku, precioVenta, stockMinimo, stockInicial, imagen, usuario);
+            ra.addFlashAttribute("exito", msg);
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }
@@ -90,19 +110,6 @@ public class CatalogoController {
         try {
             catalogoService.registrarMovimiento(idVariante, tipoMovimiento, cantidad, motivo, auth.getName());
             ra.addFlashAttribute("exito", "Stock actualizado y movimiento registrado.");
-        } catch (IllegalArgumentException e) {
-            ra.addFlashAttribute("error", e.getMessage());
-        }
-        return "redirect:/catalogo";
-    }
-
-    @PostMapping("/variantes/{id}/imagen")
-    public String actualizarImagenVariante(@PathVariable Integer id,
-                                           @RequestParam MultipartFile imagen,
-                                           RedirectAttributes ra) {
-        try {
-            catalogoService.actualizarImagenVariante(id, imagen);
-            ra.addFlashAttribute("exito", "Foto actualizada desde tu dispositivo.");
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
         }

@@ -10,9 +10,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.*;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class CatalogoService {
@@ -48,7 +46,9 @@ public class CatalogoService {
     }
 
     public List<Talla> listarTallasActivas() {
-        return tallaRepo.findByEstadoTrueOrderByOrdenAsc();
+        List<Talla> lista = new ArrayList<>(tallaRepo.findByEstadoTrueOrderByOrdenAsc());
+        lista.sort(this::compararTallas);
+        return lista;
     }
 
     public List<Color> listarColoresActivos() {
@@ -61,6 +61,181 @@ public class CatalogoService {
 
     public List<MovimientoProducto> listarUltimosMovimientos() {
         return movimientoRepo.findTop20ByOrderByFechaDesc();
+    }
+
+    /**
+     * Construye el Cuadro de Tallas (Matriz Color x Talla) agrupado por cada modelo activo.
+     */
+    public List<ModeloMatrizDto> construirMatricesPorModelo() {
+        List<Modelo> modelos = listarModelosActivos();
+        List<InventarioProducto> inventarios = listarInventario();
+
+        Map<Integer, List<InventarioProducto>> porModelo = new HashMap<>();
+        for (InventarioProducto inv : inventarios) {
+            if (inv.getVariante() != null && inv.getVariante().getModelo() != null) {
+                porModelo.computeIfAbsent(inv.getVariante().getModelo().getIdModelo(), k -> new ArrayList<>())
+                         .add(inv);
+            }
+        }
+
+        List<ModeloMatrizDto> resultado = new ArrayList<>();
+
+        for (Modelo mdl : modelos) {
+            List<InventarioProducto> invsModelo = porModelo.getOrDefault(mdl.getIdModelo(), List.of());
+
+            // Tallas distintas de este modelo, ordenadas numéricamente
+            Map<Integer, Talla> mapaTallas = new LinkedHashMap<>();
+            Map<Integer, Color> mapaColores = new LinkedHashMap<>();
+            Map<String, InventarioProducto> mapaCelda = new HashMap<>();
+
+            for (InventarioProducto inv : invsModelo) {
+                ProductoVariante v = inv.getVariante();
+                mapaTallas.put(v.getTalla().getIdTalla(), v.getTalla());
+                mapaColores.put(v.getColor().getIdColor(), v.getColor());
+                mapaCelda.put(v.getColor().getIdColor() + "-" + v.getTalla().getIdTalla(), inv);
+            }
+
+            List<Talla> tallasModelo = new ArrayList<>(mapaTallas.values());
+            tallasModelo.sort(this::compararTallas);
+
+            List<Color> coloresModelo = new ArrayList<>(mapaColores.values());
+            coloresModelo.sort(Comparator.comparing(Color::getNombre, String.CASE_INSENSITIVE_ORDER));
+
+            int[] totalesCol = new int[tallasModelo.size()];
+            int totalModelo = 0;
+            int totalAgotadas = 0;
+            List<FilaColorDto> filas = new ArrayList<>();
+
+            for (Color clr : coloresModelo) {
+                List<CeldaTallaDto> celdas = new ArrayList<>();
+                int totalColor = 0;
+                String imgColor = null;
+                BigDecimal precioColor = mdl.getPrecioBase();
+
+                for (int i = 0; i < tallasModelo.size(); i++) {
+                    Talla tal = tallasModelo.get(i);
+                    InventarioProducto inv = mapaCelda.get(clr.getIdColor() + "-" + tal.getIdTalla());
+
+                    if (inv != null) {
+                        ProductoVariante v = inv.getVariante();
+                        int stock = inv.getStockActual() != null ? inv.getStockActual() : 0;
+                        int minimo = inv.getStockMinimo() != null ? inv.getStockMinimo() : 0;
+
+                        if (imgColor == null && v.getImagenEfectiva() != null && !v.getImagenEfectiva().isBlank()) {
+                            imgColor = v.getImagenEfectiva();
+                        }
+                        if (v.getPrecioEfectivo() != null) {
+                            precioColor = v.getPrecioEfectivo();
+                        }
+
+                        totalColor += stock;
+                        totalesCol[i] += stock;
+                        totalModelo += stock;
+                        if (stock == 0) totalAgotadas++;
+
+                        celdas.add(new CeldaTallaDto(
+                                v.getIdVariante(),
+                                tal.getIdTalla(),
+                                tal.getNombre(),
+                                v.getCodigoSku(),
+                                stock,
+                                minimo,
+                                true,
+                                stock > 0 && stock <= minimo,
+                                stock == 0
+                        ));
+                    } else {
+                        celdas.add(new CeldaTallaDto(
+                                null,
+                                tal.getIdTalla(),
+                                tal.getNombre(),
+                                null,
+                                null,
+                                null,
+                                false,
+                                false,
+                                false
+                        ));
+                    }
+                }
+
+                if (imgColor == null) {
+                    imgColor = mdl.getImagenUrl();
+                }
+
+                filas.add(new FilaColorDto(clr, imgColor, precioColor, celdas, totalColor));
+            }
+
+            List<Integer> totalesPorTalla = new ArrayList<>();
+            for (int t : totalesCol) {
+                totalesPorTalla.add(t);
+            }
+
+            resultado.add(new ModeloMatrizDto(
+                    mdl,
+                    tallasModelo,
+                    filas,
+                    totalesPorTalla,
+                    totalModelo,
+                    filas.size(),
+                    totalAgotadas
+            ));
+        }
+
+        return resultado;
+    }
+
+    @Transactional
+    public String crearTallas(String nombreUnico, Integer rangoDesde, Integer rangoHasta) {
+        // Caso 1: Crear un rango completo (ej. del 26 al 34)
+        if (rangoDesde != null && rangoHasta != null) {
+            if (rangoDesde < 15 || rangoHasta > 60 || rangoDesde > rangoHasta) {
+                throw new IllegalArgumentException("Ingresa un rango válido de tallas (por ejemplo del 26 al 34).");
+            }
+            if ((rangoHasta - rangoDesde) > 30) {
+                throw new IllegalArgumentException("Puedes crear hasta 30 tallas por vez.");
+            }
+            int creadas = 0;
+            int existentes = 0;
+            for (int num = rangoDesde; num <= rangoHasta; num++) {
+                String nom = String.valueOf(num);
+                if (tallaRepo.existsByNombreIgnoreCase(nom)) {
+                    existentes++;
+                    continue;
+                }
+                Talla t = new Talla();
+                t.setNombre(nom);
+                t.setOrden(calcularOrdenTalla(nom));
+                t.setEstado(true);
+                tallaRepo.save(t);
+                creadas++;
+            }
+            if (creadas == 0) {
+                throw new IllegalArgumentException("Todas las tallas de ese rango ya estaban registradas.");
+            }
+            return existentes > 0
+                    ? "Se agregaron " + creadas + " talla(s) nueva(s) (" + existentes + " ya existían)."
+                    : "Se agregaron " + creadas + " talla(s) nueva(s) correctamente.";
+        }
+
+        // Caso 2: Crear una talla individual (ej. 44, 35.5 o S)
+        String nomLimpio = nombreUnico != null ? nombreUnico.trim().toUpperCase() : "";
+        if (nomLimpio.isEmpty()) {
+            throw new IllegalArgumentException("Escribe una talla o completa el rango (Desde / Hasta).");
+        }
+        if (nomLimpio.length() > 10) {
+            throw new IllegalArgumentException("La talla no puede superar los 10 caracteres.");
+        }
+        if (tallaRepo.existsByNombreIgnoreCase(nomLimpio)) {
+            throw new IllegalArgumentException("La talla " + nomLimpio + " ya existe.");
+        }
+
+        Talla t = new Talla();
+        t.setNombre(nomLimpio);
+        t.setOrden(calcularOrdenTalla(nomLimpio));
+        t.setEstado(true);
+        tallaRepo.save(t);
+        return "Talla " + nomLimpio + " agregada correctamente.";
     }
 
     @Transactional
@@ -113,53 +288,98 @@ public class CatalogoService {
     }
 
     @Transactional
-    public void crearVariante(Integer idModelo, Integer idTalla, Integer idColor,
-                              String codigoSku, BigDecimal precioVenta,
-                              Integer stockMinimo, MultipartFile imagen) {
-        if (varianteRepo.existsByModeloIdModeloAndTallaIdTallaAndColorIdColor(idModelo, idTalla, idColor)) {
-            throw new IllegalArgumentException("Esa combinación de Modelo + Talla + Color ya existe.");
+    public String crearVariantes(Integer idModelo, List<Integer> tallaIds, Integer idColor,
+                                 String codigoSku, BigDecimal precioVenta,
+                                 Integer stockMinimo, Integer stockInicial,
+                                 MultipartFile imagen, String nombreUsuario) {
+        if (tallaIds == null || tallaIds.isEmpty()) {
+            throw new IllegalArgumentException("Selecciona al menos una talla para agregar.");
         }
         if (precioVenta != null && precioVenta.compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("El precio de venta no puede ser negativo.");
         }
-        int minimo = (stockMinimo != null) ? stockMinimo : 0;
+        int minimo = (stockMinimo != null) ? stockMinimo : 5;
         if (minimo < 0) {
-            throw new IllegalArgumentException("El stock mínimo no puede ser negativo.");
+            throw new IllegalArgumentException("El aviso de stock mínimo no puede ser negativo.");
+        }
+        int inicial = (stockInicial != null) ? stockInicial : 0;
+        if (inicial < 0) {
+            throw new IllegalArgumentException("El stock inicial no puede ser negativo.");
         }
 
         Modelo modelo = modeloRepo.findById(idModelo)
                 .orElseThrow(() -> new IllegalArgumentException("Modelo no encontrado."));
-        Talla talla = tallaRepo.findById(idTalla)
-                .orElseThrow(() -> new IllegalArgumentException("Talla no encontrada."));
         Color color = colorRepo.findById(idColor)
                 .orElseThrow(() -> new IllegalArgumentException("Color no encontrado."));
 
-        String sku = (codigoSku != null && !codigoSku.isBlank())
-                ? codigoSku.trim().toUpperCase()
-                : generarSkuAutomatico(modelo, talla, color);
-
-        if (varianteRepo.existsByCodigoSkuIgnoreCase(sku)) {
-            throw new IllegalArgumentException("Ya existe una variante con el SKU " + sku);
-        }
+        Usuario usuario = (inicial > 0 && nombreUsuario != null)
+                ? usuarioRepo.findByNombreUsuarioOrCorreo(nombreUsuario, nombreUsuario).orElse(null)
+                : null;
 
         String rutaImagen = guardarImagenSiExiste(imagen);
+        boolean variasTallas = tallaIds.size() > 1;
+        int creadas = 0;
+        int omitidas = 0;
 
-        ProductoVariante variante = new ProductoVariante();
-        variante.setModelo(modelo);
-        variante.setTalla(talla);
-        variante.setColor(color);
-        variante.setCodigoSku(sku);
-        variante.setPrecioVenta(precioVenta);
-        variante.setImagenUrl(rutaImagen);
-        variante.setEstado(true);
-        variante = varianteRepo.save(variante);
+        for (Integer idTalla : tallaIds) {
+            if (varianteRepo.existsByModeloIdModeloAndTallaIdTallaAndColorIdColor(idModelo, idTalla, idColor)) {
+                if (!variasTallas) {
+                    throw new IllegalArgumentException("Esa combinación de Modelo + Talla + Color ya existe.");
+                }
+                omitidas++;
+                continue;
+            }
 
-        InventarioProducto inv = new InventarioProducto();
-        inv.setVariante(variante);
-        inv.setStockActual(0);
-        inv.setStockMinimo(minimo);
-        inv.setFechaActualizacion(LocalDateTime.now());
-        inventarioRepo.save(inv);
+            Talla talla = tallaRepo.findById(idTalla)
+                    .orElseThrow(() -> new IllegalArgumentException("Talla no encontrada."));
+
+            String sku = (!variasTallas && codigoSku != null && !codigoSku.isBlank())
+                    ? codigoSku.trim().toUpperCase()
+                    : generarSkuAutomatico(modelo, talla, color);
+
+            if (varianteRepo.existsByCodigoSkuIgnoreCase(sku)) {
+                sku = sku + "-" + (System.currentTimeMillis() % 1000);
+            }
+
+            ProductoVariante variante = new ProductoVariante();
+            variante.setModelo(modelo);
+            variante.setTalla(talla);
+            variante.setColor(color);
+            variante.setCodigoSku(sku);
+            variante.setPrecioVenta(precioVenta);
+            variante.setImagenUrl(rutaImagen);
+            variante.setEstado(true);
+            variante = varianteRepo.save(variante);
+
+            InventarioProducto inv = new InventarioProducto();
+            inv.setVariante(variante);
+            inv.setStockActual(inicial);
+            inv.setStockMinimo(minimo);
+            inv.setFechaActualizacion(LocalDateTime.now());
+            inventarioRepo.save(inv);
+
+            if (inicial > 0 && usuario != null) {
+                MovimientoProducto mov = new MovimientoProducto();
+                mov.setVariante(variante);
+                mov.setUsuario(usuario);
+                mov.setTipoMovimiento("ENTRADA_AJUSTE");
+                mov.setCantidad(inicial);
+                mov.setStockAnterior(0);
+                mov.setStockNuevo(inicial);
+                mov.setMotivo("Stock inicial al registrar talla");
+                mov.setTipoReference("MANUAL");
+                movimientoRepo.save(mov);
+            }
+
+            creadas++;
+        }
+
+        if (creadas == 0) {
+            throw new IllegalArgumentException("Todas las tallas seleccionadas ya existían para ese modelo y color.");
+        }
+        return omitidas > 0
+                ? "Se agregaron " + creadas + " talla(s) al modelo " + modelo.getNombre() + " (" + omitidas + " ya existían)."
+                : "Se agregaron " + creadas + " talla(s) al modelo " + modelo.getNombre() + " correctamente.";
     }
 
     @Transactional
@@ -170,7 +390,7 @@ public class CatalogoService {
         }
 
         InventarioProducto inv = inventarioRepo.findByVarianteIdVariante(idVariante)
-                .orElseThrow(() -> new IllegalArgumentException("Inventario no encontrado para esa variante."));
+                .orElseThrow(() -> new IllegalArgumentException("Inventario no encontrado para esa zapatilla."));
 
         Usuario usuario = usuarioRepo.findByNombreUsuarioOrCorreo(nombreUsuario, nombreUsuario)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado."));
@@ -203,6 +423,39 @@ public class CatalogoService {
         mov.setMotivo(motivo != null && !motivo.isBlank() ? motivo.trim() : "Movimiento manual");
         mov.setTipoReference("MANUAL");
         movimientoRepo.save(mov);
+    }
+
+    private int calcularOrdenTalla(String nombre) {
+        Double num = intentarParsearNumero(nombre);
+        if (num != null) {
+            return (int) Math.round(num * 10);
+        }
+        return tallaRepo.findTopByOrderByOrdenDesc()
+                .map(t -> (t.getOrden() != null ? t.getOrden() : 0) + 10)
+                .orElse(1000);
+    }
+
+    private int compararTallas(Talla a, Talla b) {
+        Double numA = intentarParsearNumero(a.getNombre());
+        Double numB = intentarParsearNumero(b.getNombre());
+        if (numA != null && numB != null) {
+            return Double.compare(numA, numB);
+        }
+        if (numA != null) return -1;
+        if (numB != null) return 1;
+        int ordA = a.getOrden() != null ? a.getOrden() : 0;
+        int ordB = b.getOrden() != null ? b.getOrden() : 0;
+        int cmp = Integer.compare(ordA, ordB);
+        return cmp != 0 ? cmp : a.getNombre().compareToIgnoreCase(b.getNombre());
+    }
+
+    private Double intentarParsearNumero(String texto) {
+        if (texto == null) return null;
+        try {
+            return Double.parseDouble(texto.trim().replace(",", "."));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private String guardarImagenSiExiste(MultipartFile archivo) {
@@ -249,15 +502,35 @@ public class CatalogoService {
         String codColor = sufijo.length() > 9 ? sufijo.substring(0, 9) : sufijo.toString();
         return modelo.getCodigo().toUpperCase() + "-" + talla.getNombre() + "-" + codColor;
     }
-    
-    @Transactional
-    public void actualizarImagenVariante(Integer idVariante, MultipartFile imagen) {
-        if (imagen == null || imagen.isEmpty()) {
-            throw new IllegalArgumentException("Selecciona una imagen desde tu dispositivo.");
-        }
-        ProductoVariante variante = varianteRepo.findById(idVariante)
-                .orElseThrow(() -> new IllegalArgumentException("Variante no encontrada."));
-        variante.setImagenUrl(guardarImagenSiExiste(imagen));
-        varianteRepo.save(variante);
-    }
+
+    // DTOs para el Cuadro de Tallas (Matriz Color x Talla)
+    public record CeldaTallaDto(
+            Integer idVariante,
+            Integer idTalla,
+            String nombreTalla,
+            String sku,
+            Integer stock,
+            Integer stockMinimo,
+            boolean existe,
+            boolean stockBajo,
+            boolean agotado
+    ) {}
+
+    public record FilaColorDto(
+            Color color,
+            String imagenUrl,
+            BigDecimal precioReferencia,
+            List<CeldaTallaDto> celdas,
+            int totalColor
+    ) {}
+
+    public record ModeloMatrizDto(
+            Modelo modelo,
+            List<Talla> tallas,
+            List<FilaColorDto> filas,
+            List<Integer> totalesPorTalla,
+            int totalModelo,
+            int totalColores,
+            int totalTallasAgotadas
+    ) {}
 }
